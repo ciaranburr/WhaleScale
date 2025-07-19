@@ -34,8 +34,4 @@ urlpatterns = [
     # NEW: Whale data management routes
     path('admin/user-whales/', views.get_user_whale_data, name='get_user_whale_data'),
     path('admin/delete-whale/', views.delete_whale_data, name='delete_whale_data'),
-
-     # NEW: Detailed whale information routes
-    path('admin/whale-details/', views.get_whale_details, name='get_whale_details'),
-    path('admin/delete-measurement/', views.delete_measurement_admin, name='delete_measurement_admin'),
 ]
