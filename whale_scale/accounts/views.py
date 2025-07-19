@@ -429,3 +429,195 @@ def delete_whale_data(request):
     except Exception as e:
         logger.error(f"Error deleting whale data: {str(e)}")
         return JsonResponse({'error': str(e)}, status=500)
+    
+@user_passes_test(is_admin, login_url='/')
+@require_http_methods(["GET"])
+def get_whale_details(request):
+    """Get detailed information about a specific whale"""
+    try:
+        whale_id = request.GET.get('whale_id')
+        user_id = request.GET.get('user_id')
+        
+        if not whale_id or not user_id:
+            return JsonResponse({'error': 'Whale ID and User ID required'}, status=400)
+        
+        user = User.objects.get(id=user_id)
+        
+        # Import here to avoid circular imports
+        from main.models import UploadedImage, Measurement, BodyConditionResult, XcertaintyAnalysis
+        
+        # Get all images for this whale
+        whale_images = UploadedImage.objects.filter(
+            user=user,
+            whale_id=whale_id
+        ).order_by('-upload_date')
+        
+        if not whale_images.exists():
+            return JsonResponse({'error': 'Whale not found'}, status=404)
+        
+        # Get whale basic info
+        first_image = whale_images.first()
+        whale_info = {
+            'whale_id': whale_id,
+            'whale_name': first_image.whale_name,
+            'total_images': whale_images.count(),
+            'first_upload': whale_images.last().upload_date.strftime('%b %d, %Y'),
+            'last_upload': first_image.upload_date.strftime('%b %d, %Y'),
+        }
+        
+        # Get all measurements for this whale
+        all_measurements = Measurement.objects.filter(
+            image__in=whale_images
+        ).order_by('-created_date')
+        
+        # Group measurements by type
+        measurements_by_type = {}
+        measurement_details = []
+        
+        for measurement in all_measurements:
+            # Group by type for summary
+            if measurement.measurement_type not in measurements_by_type:
+                measurements_by_type[measurement.measurement_type] = {
+                    'count': 0,
+                    'total_value': 0,
+                    'values': []
+                }
+            
+            measurements_by_type[measurement.measurement_type]['count'] += 1
+            if measurement.scaled_dimension:
+                measurements_by_type[measurement.measurement_type]['total_value'] += measurement.scaled_dimension
+                measurements_by_type[measurement.measurement_type]['values'].append(measurement.scaled_dimension)
+            
+            # Individual measurement details
+            measurement_details.append({
+                'id': measurement.id,
+                'type': measurement.measurement_type,
+                'name': measurement.measurement_name or f"{measurement.measurement_type} measurement",
+                'value': measurement.scaled_dimension,
+                'pixel_value': measurement.pixel_value,
+                'image_filename': measurement.image.filename,
+                'date': measurement.created_date.strftime('%b %d, %Y %H:%M'),
+                'coordinate_data': measurement.coordinate_data,
+                'metadata': measurement.measurement_metadata
+            })
+        
+        # Calculate averages for measurement types
+        measurement_summary = []
+        for measurement_type, data in measurements_by_type.items():
+            avg_value = data['total_value'] / data['count'] if data['count'] > 0 else 0
+            measurement_summary.append({
+                'type': measurement_type,
+                'count': data['count'],
+                'average_value': round(avg_value, 2),
+                'min_value': round(min(data['values']), 2) if data['values'] else 0,
+                'max_value': round(max(data['values']), 2) if data['values'] else 0,
+            })
+        
+        # Get image details
+        image_details = []
+        total_storage = 0
+        
+        for image in whale_images:
+            # Calculate estimated storage
+            storage_size = 0
+            if image.image_width and image.image_height:
+                storage_size = image.image_width * image.image_height * 3  # Rough estimate
+            total_storage += storage_size
+            
+            # Get measurements for this image
+            image_measurements = all_measurements.filter(image=image)
+            
+            image_details.append({
+                'id': image.id,
+                'filename': image.filename,
+                'original_filename': image.original_filename,
+                'upload_date': image.upload_date.strftime('%b %d, %Y %H:%M'),
+                'dimensions': f"{image.image_width}x{image.image_height}" if image.image_width else "Unknown",
+                'storage_mb': round(storage_size / (1024 * 1024), 2),
+                'measurement_count': image_measurements.count(),
+                'camera_info': f"{image.camera_make} {image.camera_model}" if image.camera_make else "Unknown",
+                'gps_location': f"{image.gps_latitude}, {image.gps_longitude}" if image.gps_latitude else None,
+                'focal_length': f"{image.focal_length_mm}mm" if image.focal_length_mm else None,
+            })
+        
+        # Get body condition results
+        body_condition_results = BodyConditionResult.objects.filter(
+            image__in=whale_images
+        ).order_by('-created_date')
+        
+        body_condition_data = []
+        for result in body_condition_results:
+            body_condition_data.append({
+                'id': result.id,
+                'body_volume': result.body_volume,
+                'body_area_index': result.body_area_index,
+                'surface_area': result.surface_area,
+                'bv_method': result.bv_method,
+                'bai_method': result.bai_method,
+                'image_filename': result.image.filename,
+                'date': result.created_date.strftime('%b %d, %Y'),
+            })
+        
+        # Get Xcertainty analysis results
+        xcertainty_analyses = XcertaintyAnalysis.objects.filter(
+            whale_id=whale_id,
+            user=user
+        ).order_by('-created_date')
+        
+        xcertainty_data = []
+        for analysis in xcertainty_analyses:
+            xcertainty_data.append({
+                'id': analysis.id,
+                'analysis_type': analysis.analysis_type,
+                'date': analysis.created_date.strftime('%b %d, %Y'),
+                'convergence_success': analysis.convergence_success,
+                'effective_sample_size': analysis.effective_sample_size,
+                'niter': analysis.niter,
+            })
+        
+        return JsonResponse({
+            'success': True,
+            'whale_info': whale_info,
+            'measurement_summary': measurement_summary,
+            'measurement_details': measurement_details,
+            'image_details': image_details,
+            'body_condition_data': body_condition_data,
+            'xcertainty_data': xcertainty_data,
+            'total_storage_mb': round(total_storage / (1024 * 1024), 2),
+            'total_measurements': all_measurements.count(),
+        })
+        
+    except User.DoesNotExist:
+        return JsonResponse({'error': 'User not found'}, status=404)
+    except Exception as e:
+        logger.error(f"Error getting whale details: {str(e)}")
+        return JsonResponse({'error': str(e)}, status=500)
+
+@user_passes_test(is_admin, login_url='/')
+@require_http_methods(["POST"])
+def delete_measurement_admin(request):
+    """Delete a specific measurement"""
+    try:
+        data = json.loads(request.body)
+        measurement_id = data.get('measurement_id')
+        
+        if not measurement_id:
+            return JsonResponse({'error': 'Measurement ID required'}, status=400)
+        
+        # Import here to avoid circular imports
+        from main.models import Measurement
+        
+        measurement = Measurement.objects.get(id=measurement_id)
+        measurement_info = f"{measurement.measurement_type} on {measurement.image.filename}"
+        measurement.delete()
+        
+        return JsonResponse({
+            'success': True,
+            'message': f'Deleted measurement: {measurement_info}'
+        })
+        
+    except Measurement.DoesNotExist:
+        return JsonResponse({'error': 'Measurement not found'}, status=404)
+    except Exception as e:
+        logger.error(f"Error deleting measurement: {str(e)}")
+        return JsonResponse({'error': str(e)}, status=500)

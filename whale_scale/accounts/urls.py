@@ -31,7 +31,11 @@ urlpatterns = [
     path('admin/dashboard/', views.custom_admin_dashboard, name='custom_admin_dashboard'),
     path('admin/delete-user/', views.delete_user_admin, name='delete_user_admin'),
     
-    # NEW: Whale data management routes
+    # Whale data management routes
     path('admin/user-whales/', views.get_user_whale_data, name='get_user_whale_data'),
     path('admin/delete-whale/', views.delete_whale_data, name='delete_whale_data'),
+    
+    # ADD these two lines:
+    path('admin/whale-details/', views.get_whale_details, name='get_whale_details'),
+    path('admin/delete-measurement/', views.delete_measurement_admin, name='delete_measurement_admin'),
 ]
