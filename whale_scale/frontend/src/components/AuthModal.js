@@ -32,12 +32,19 @@ function getCookie(name) {
   return cookieValue;
 }
 
+// Email validation function
+function isValidEmail(email) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
 // Use window.location.origin to determine the base URL dynamically
 const API_BASE_URL = window.location.origin;
 
 const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
   const [isLogin, setIsLogin] = useState(true)
   const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [location, setLocation] = useState('')
   const [usageReason, setUsageReason] = useState('')
@@ -68,6 +75,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
   useEffect(() => {
     setError('');
     setUsername('');
+    setEmail('');
     setPassword('');
     setLocation('');
     setUsageReason('');
@@ -93,6 +101,15 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     setError('')
     setIsSubmitting(true)
 
+    // Client-side validation
+    if (!isLogin) {
+      if (!email || !isValidEmail(email)) {
+        setError('Please enter a valid email address');
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     try {
       const csrftoken = getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken');
       const url = isLogin ? '/accounts/api/login/' : '/accounts/api/signup/'
@@ -107,6 +124,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       };
 
       if (!isLogin) {
+        payload.email = email;
         payload.location = location;
         payload.usage_reason = usageReason;
       }
@@ -178,6 +196,14 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     },
     input: {
       border: '1px solid #666666',
+      padding: '10px 12px',
+      borderRadius: '4px',
+      width: '100%',
+      fontSize: '14px',
+      boxSizing: 'border-box'
+    },
+    inputError: {
+      border: '1px solid #d32f2f',
       padding: '10px 12px',
       borderRadius: '4px',
       width: '100%',
@@ -312,6 +338,29 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
               autoComplete={isLogin ? "username" : "new-username"}
             />
           </div>
+
+          {!isLogin && (
+            <div className="auth-modal-field" style={styles.formField}>
+              <label className="auth-modal-label" htmlFor="auth-email" style={styles.label}>
+                Email Address *
+              </label>
+              <input
+                type="email"
+                id="auth-email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="auth-modal-input"
+                style={(!isValidEmail(email) && email.length > 0) ? styles.inputError : styles.input}
+                required
+                aria-required="true"
+                autoComplete="email"
+                placeholder="your.email@example.com"
+              />
+              <div style={styles.fieldDescription}>
+                Required for account creation and password recovery
+              </div>
+            </div>
+          )}
           
           <div className="auth-modal-field" style={styles.formField}>
             <label className="auth-modal-label" htmlFor="auth-password" style={styles.label}>
