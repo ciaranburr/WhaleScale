@@ -29,7 +29,8 @@ export default function Sidebar({
     imageWidth: true,
     imageHeight: true,
     fov: true,
-    sensorWidth: false
+    sensorWidth: false,
+    altitudeOffset: false
   });
 
   // Check authentication status on component mount
@@ -330,7 +331,7 @@ export default function Sidebar({
 
       {/* ONLY CHANGE: Added hasAutoScrape=true to these inputs */}
       {renderInput("Altitude (m)", "altitude", false, true)}
-      {renderInput("Altitude Offset (m)", "altitudeOffset", false, false)}
+      {renderInput("Altitude Offset (m)", "altitudeOffset", false, true)}
       {renderInput("Image Width (px)", "imageWidth", false, true)}
       {renderInput("Image Height (px)", "imageHeight", false, true)}
       {renderInput("Focal Length (mm)", "focalLength", false, true)}
