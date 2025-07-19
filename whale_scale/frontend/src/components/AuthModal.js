@@ -4,8 +4,7 @@
   
   Purpose:
     Provides a reusable authentication interface for login and signup
-    functionality in the WhaleScale application. Handles user credentials,
-    form submission, error states, and CSRF token management.
+    functionality with extended profile fields for the WhaleScale application.
   
   Author:
     Ciaran Burr
@@ -33,13 +32,15 @@ function getCookie(name) {
   return cookieValue;
 }
 
-// Use window.location.origin to determine the base URL dynamically change
+// Use window.location.origin to determine the base URL dynamically
 const API_BASE_URL = window.location.origin;
 
 const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
   const [isLogin, setIsLogin] = useState(true)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [location, setLocation] = useState('')
+  const [usageReason, setUsageReason] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   
@@ -63,6 +64,15 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     }
   }, [isOpen]);
 
+  // Reset form when switching between login/signup
+  useEffect(() => {
+    setError('');
+    setUsername('');
+    setPassword('');
+    setLocation('');
+    setUsageReason('');
+  }, [isLogin]);
+
   // Trap focus within the modal when it's open
   useEffect(() => {
     if (!isOpen) return;
@@ -84,14 +94,23 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     setIsSubmitting(true)
 
     try {
-      const csrftoken = getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken');  // Try all possible cookie names
+      const csrftoken = getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken');
       const url = isLogin ? '/accounts/api/login/' : '/accounts/api/signup/'
       
       console.log('Making auth request to:', `${API_BASE_URL}${url}`);
       console.log('CSRF Token:', csrftoken);
       
-      // Log the request payload for debugging
-      const payload = { username, password };
+      // Prepare payload based on login vs signup
+      const payload = {
+        username,
+        password
+      };
+
+      if (!isLogin) {
+        payload.location = location;
+        payload.usage_reason = usageReason;
+      }
+      
       console.log('Request payload:', JSON.stringify(payload));
       
       const response = await fetch(`${API_BASE_URL}${url}`, {
@@ -140,7 +159,11 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       color: '#222222',
       fontSize: '1.5rem',
       fontWeight: 'bold',
-      marginBottom: '20px'
+      marginBottom: '20px',
+      textAlign: 'center'
+    },
+    formField: {
+      marginBottom: '15px'
     },
     label: {
       color: '#333333',
@@ -150,36 +173,50 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     },
     input: {
       border: '1px solid #666666',
-      padding: '8px 12px',
+      padding: '10px 12px',
       borderRadius: '4px',
-      width: '100%'
+      width: '100%',
+      fontSize: '14px',
+      boxSizing: 'border-box'
+    },
+    textarea: {
+      border: '1px solid #666666',
+      padding: '10px 12px',
+      borderRadius: '4px',
+      width: '100%',
+      fontSize: '14px',
+      boxSizing: 'border-box',
+      resize: 'vertical',
+      minHeight: '80px'
     },
     submitButton: {
       background: '#0056b3',
       color: 'white',
       border: 'none',
-      padding: '10px 16px',
+      padding: '12px 16px',
       borderRadius: '4px',
       fontWeight: 'bold',
       cursor: 'pointer',
       width: '100%',
-      marginTop: '15px'
+      marginTop: '15px',
+      fontSize: '16px'
     },
     disabledButton: {
       background: '#6c757d',
       color: 'white',
       border: 'none',
-      padding: '10px 16px',
+      padding: '12px 16px',
       borderRadius: '4px',
       fontWeight: 'bold',
       width: '100%',
       marginTop: '15px',
-      cursor: 'not-allowed'
+      cursor: 'not-allowed',
+      fontSize: '16px'
     },
     switchText: {
       color: '#333333',
       textAlign: 'center',
-      marginTop: '10px'
+      marginTop: '20px'
     },
     switchButton: {
       background: 'none',
@@ -188,7 +225,8 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       fontWeight: 'bold',
       cursor: 'pointer',
       padding: '0',
-      margin: '0'
+      margin: '0',
+      textDecoration: 'underline'
     },
     closeButton: {
       background: 'none',
@@ -197,17 +235,29 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       fontSize: '1.5rem',
       fontWeight: 'bold',
       position: 'absolute',
-      top: '10px',
-      right: '10px',
-      cursor: 'pointer'
+      top: '15px',
+      right: '15px',
+      cursor: 'pointer',
+      width: '30px',
+      height: '30px',
+      borderRadius: '50%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center'
     },
     errorMessage: {
       background: '#fff8f8',
       color: '#d32f2f',
       border: '1px solid #ffcdd2',
       borderRadius: '4px',
-      padding: '10px',
+      padding: '12px',
       marginBottom: '20px'
+    },
+    fieldDescription: {
+      fontSize: '12px',
+      color: '#666',
+      marginTop: '3px',
+      fontStyle: 'italic'
     }
   };
 
@@ -240,10 +290,10 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
           </div>
         )}
         
-        <form onSubmit={handleSubmit} className="auth-modal-form">
-          <div className="auth-modal-field">
+        <div className="auth-modal-form">
+          <div className="auth-modal-field" style={styles.formField}>
             <label className="auth-modal-label" htmlFor="auth-username" style={styles.label}>
-              Username
+              Username *
             </label>
             <input
               type="text"
@@ -251,16 +301,16 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="auth-modal-input"
+              style={styles.input}
               required
               aria-required="true"
               autoComplete={isLogin ? "username" : "new-username"}
-              style={styles.input}
             />
           </div>
           
-          <div className="auth-modal-field">
+          <div className="auth-modal-field" style={styles.formField}>
             <label className="auth-modal-label" htmlFor="auth-password" style={styles.label}>
-              Password
+              Password *
             </label>
             <input
               type="password"
@@ -268,15 +318,61 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="auth-modal-input"
+              style={styles.input}
               required
               aria-required="true"
               autoComplete={isLogin ? "current-password" : "new-password"}
-              style={styles.input}
             />
           </div>
           
+          {!isLogin && (
+            <>
+              <div className="auth-modal-field" style={styles.formField}>
+                <label className="auth-modal-label" htmlFor="auth-location" style={styles.label}>
+                  Where are you from? *
+                </label>
+                <input
+                  type="text"
+                  id="auth-location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="auth-modal-input"
+                  style={styles.input}
+                  required
+                  aria-required="true"
+                  placeholder="e.g., San Francisco, CA or United Kingdom"
+                  maxLength={200}
+                />
+                <div style={styles.fieldDescription}>
+                  City, Country, or Region
+                </div>
+              </div>
+
+              <div className="auth-modal-field" style={styles.formField}>
+                <label className="auth-modal-label" htmlFor="auth-usage-reason" style={styles.label}>
+                  Why are you using WhaleScale? *
+                </label>
+                <textarea
+                  id="auth-usage-reason"
+                  value={usageReason}
+                  onChange={(e) => setUsageReason(e.target.value)}
+                  className="auth-modal-input"
+                  style={styles.textarea}
+                  required
+                  aria-required="true"
+                  placeholder="e.g., Research project, academic study, professional measurement, etc."
+                  maxLength={1000}
+                />
+                <div style={styles.fieldDescription}>
+                  Brief explanation ({usageReason.length}/1000 characters)
+                </div>
+              </div>
+            </>
+          )}
+          
           <button
             type="submit"
+            onClick={handleSubmit}
             className="auth-modal-submit"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
@@ -284,7 +380,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
           >
             {isSubmitting ? 'Processing...' : (isLogin ? 'Login' : 'Create Account')}
           </button>
-        </form>
+        </div>
         
         <p className="auth-modal-switch" style={styles.switchText}>
           {isLogin ? "Don't have an account? " : "Already have an account? "}

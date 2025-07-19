@@ -4,7 +4,7 @@ WhaleScale Authentication Module
 
 Purpose: 
     Handles user authentication, registration, and session management
-    for the WhaleScale application.
+    for the WhaleScale application with extended profile fields.
 
 Author: 
     Ciaran Burr
@@ -18,6 +18,8 @@ from django.contrib.auth.models import User
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
+from django.db import transaction
+from .models import UserProfile
 import json
 import logging
 
@@ -77,23 +79,44 @@ def signup_api(request):
             logger.error(f"JSON decode error: {e}")
             return JsonResponse({'error': 'Invalid JSON in request body'}, status=400)
         
-        # Extract credentials
+        # Extract all required fields
         username = data.get('username')
         password = data.get('password')
+        location = data.get('location')
+        usage_reason = data.get('usage_reason')
         
+        # Validate required fields
         if not username or not password:
             logger.warning("Missing username or password")
             return JsonResponse({'error': 'Username and password are required'}, status=400)
         
+        if not location:
+            logger.warning("Missing location")
+            return JsonResponse({'error': 'Location is required'}, status=400)
+        
+        if not usage_reason:
+            logger.warning("Missing usage reason")
+            return JsonResponse({'error': 'Usage reason is required'}, status=400)
+        
+        # Check if username already exists
         if User.objects.filter(username=username).exists():
             logger.warning(f"Username {username} already exists")
             return JsonResponse({'error': 'Username already exists'}, status=400)
         
-        # Create user
-        user = User.objects.create_user(username=username, password=password)
-        login(request, user)
+        # Create user and profile in a transaction
+        with transaction.atomic():
+            # Create user
+            user = User.objects.create_user(username=username, password=password)
+            
+            # Update the automatically created profile with additional information
+            user.profile.location = location
+            user.profile.usage_reason = usage_reason
+            user.profile.save()
+            
+            # Log the user in
+            login(request, user)
         
-        logger.info(f"User {username} created successfully")
+        logger.info(f"User {username} created successfully with profile")
         return JsonResponse({
             'id': user.id,
             'username': user.username,
