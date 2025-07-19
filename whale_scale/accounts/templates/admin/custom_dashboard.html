@@ -257,6 +257,114 @@
             color: #667eea;
         }
 
+        .expandable-row {
+            cursor: pointer;
+        }
+
+        .expand-icon {
+            transition: transform 0.3s ease;
+            margin-right: 8px;
+            font-size: 12px;
+        }
+
+        .expanded .expand-icon {
+            transform: rotate(90deg);
+        }
+
+        .whale-details {
+            display: none;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+        }
+
+        .whale-details.show {
+            display: table-row;
+        }
+
+        .whale-content {
+            padding: 20px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        }
+
+        .whale-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+        }
+
+        .whale-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+
+        .whale-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .whale-id {
+            font-weight: 600;
+            color: #333;
+            font-size: 1.1rem;
+        }
+
+        .whale-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 10px 0;
+            font-size: 0.9rem;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .stat-value {
+            font-weight: 600;
+            color: #667eea;
+            display: block;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.8rem;
+        }
+
+        .whale-actions {
+            margin-top: 10px;
+        }
+
+        .btn-sm {
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            margin-right: 5px;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+
+        .no-whales {
+            text-align: center;
+            color: #999;
+            font-style: italic;
+            padding: 20px;
+        }
+
         @media (max-width: 768px) {
             .admin-container {
                 padding: 10px;
@@ -330,13 +438,15 @@
                 </thead>
                 <tbody>
                     {% for user in users %}
-                    <tr class="user-row" 
+                    <tr class="user-row expandable-row" 
                         data-username="{{ user.username }}" 
                         data-email="{{ user.email }}" 
                         data-location="{{ user.profile.location|default:'' }}" 
-                        data-reason="{{ user.profile.usage_reason|default:'' }}">
+                        data-reason="{{ user.profile.usage_reason|default:'' }}"
+                        data-user-id="{{ user.id }}">
                         <td>
                             <div class="user-info">
+                                <span class="expand-icon">▶</span>
                                 <div class="user-avatar">
                                     {{ user.username|first|upper }}
                                 </div>
@@ -358,7 +468,7 @@
                             {{ user.profile.usage_reason|default:"Not specified"|truncatechars:50 }}
                         </td>
                         <td>{{ user.date_joined|date:"M d, Y" }}</td>
-                        <td>
+                        <td onclick="event.stopPropagation()">
                             {% if not user.is_superuser %}
                                 <button class="btn btn-danger" data-user-id="{{ user.id }}" data-username="{{ user.username }}">
                                     🗑️ Delete
@@ -368,6 +478,17 @@
                                     🔒 Protected
                                 </button>
                             {% endif %}
+                        </td>
+                    </tr>
+                    <tr class="whale-details" id="details-{{ user.id }}">
+                        <td colspan="6">
+                            <div class="whale-content">
+                                <div id="whale-data-{{ user.id }}">
+                                    <div style="text-align: center; padding: 20px;">
+                                        <div style="color: #666;">Loading whale data...</div>
+                                    </div>
+                                </div>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -388,9 +509,141 @@
                     deleteUser(userId, username);
                 });
             });
+
+            // Add event listeners to expandable rows
+            const userRows = document.querySelectorAll('.expandable-row');
+            userRows.forEach(function(row) {
+                row.addEventListener('click', function() {
+                    const userId = this.getAttribute('data-user-id');
+                    toggleUserDetails(userId);
+                });
+            });
         });
 
-        // FIXED: Proper logout function
+        // Toggle user whale details
+        function toggleUserDetails(userId) {
+            const row = document.querySelector('[data-user-id="' + userId + '"]');
+            const detailsRow = document.getElementById('details-' + userId);
+            const icon = row.querySelector('.expand-icon');
+            
+            if (detailsRow.classList.contains('show')) {
+                // Collapse
+                detailsRow.classList.remove('show');
+                row.classList.remove('expanded');
+            } else {
+                // Expand
+                detailsRow.classList.add('show');
+                row.classList.add('expanded');
+                loadWhaleData(userId);
+            }
+        }
+
+        // Load whale data for a user
+        function loadWhaleData(userId) {
+            const container = document.getElementById('whale-data-' + userId);
+            
+            // Show loading state
+            container.innerHTML = '<div style="text-align: center; padding: 20px;"><div style="color: #666;">Loading whale data...</div></div>';
+            
+            // Fetch whale data from backend
+            fetch('/accounts/admin/user-whales/?user_id=' + userId, {
+                method: 'GET',
+                credentials: 'include'
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.whales && data.whales.length > 0) {
+                    let whaleHtml = '<div class="whale-grid">';
+                    
+                    data.whales.forEach(function(whale) {
+                        whaleHtml += '<div class="whale-card">' +
+                            '<div class="whale-header">' +
+                                '<div class="whale-id">🐋 ' + whale.whale_id + '</div>' +
+                            '</div>' +
+                            '<div class="whale-stats">' +
+                                '<div class="stat-item">' +
+                                    '<span class="stat-value">' + whale.image_count + '</span>' +
+                                    '<span class="stat-label">Images</span>' +
+                                '</div>' +
+                                '<div class="stat-item">' +
+                                    '<span class="stat-value">' + whale.measurement_count + '</span>' +
+                                    '<span class="stat-label">Measurements</span>' +
+                                '</div>' +
+                                '<div class="stat-item">' +
+                                    '<span class="stat-value">' + whale.storage_mb + ' MB</span>' +
+                                    '<span class="stat-label">Storage</span>' +
+                                '</div>' +
+                                '<div class="stat-item">' +
+                                    '<span class="stat-value">' + whale.last_updated + '</span>' +
+                                    '<span class="stat-label">Last Updated</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="whale-actions">' +
+                                '<button class="btn btn-warning btn-sm" onclick="deleteWhaleData(' + userId + ', \'' + whale.whale_id + '\')">' +
+                                    '🗑️ Delete Whale' +
+                                '</button>' +
+                                '<button class="btn btn-secondary btn-sm" onclick="viewWhaleDetails(\'' + whale.whale_id + '\')">' +
+                                    '📊 View Details' +
+                                '</button>' +
+                            '</div>' +
+                        '</div>';
+                    });
+                    
+                    whaleHtml += '</div>';
+                    container.innerHTML = whaleHtml;
+                } else {
+                    container.innerHTML = '<div class="no-whales">No whale data found for this user</div>';
+                }
+            })
+            .catch(function(error) {
+                console.error('Error loading whale data:', error);
+                container.innerHTML = '<div class="no-whales">Error loading whale data</div>';
+            });
+        }
+
+        // Delete whale data
+        function deleteWhaleData(userId, whaleId) {
+            if (!confirm('Are you sure you want to delete all data for whale "' + whaleId + '"? This will remove all images and measurements for this whale.')) {
+                return;
+            }
+
+            fetch('/accounts/admin/delete-whale/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                credentials: 'include',
+                body: JSON.stringify({ 
+                    user_id: userId,
+                    whale_id: whaleId 
+                })
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.success) {
+                    alert(data.message);
+                    loadWhaleData(userId); // Reload the whale data
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(function(error) {
+                console.error('Error:', error);
+                alert('An error occurred while deleting whale data.');
+            });
+        }
+
+        // View whale details (placeholder)
+        function viewWhaleDetails(whaleId) {
+            alert('Viewing details for whale: ' + whaleId + '\n\nThis feature will show detailed measurement history and statistics.');
+        }
+
+        // Logout function
         function handleLogout() {
             fetch('/accounts/api/logout/', {
                 method: 'POST',

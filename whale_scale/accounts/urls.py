@@ -1,3 +1,5 @@
+# UPDATE your accounts/urls.py to include these new routes:
+
 """
 WhaleScale URL Configuration - Authentication Routes
 ===================================================
@@ -25,7 +27,11 @@ urlpatterns = [
     path('api/user/', views.check_auth, name='check_auth'),
     path('api/csrf/', views.get_csrf_token, name='csrf_token'),
     
-    # ADD THESE NEW CUSTOM ADMIN ROUTES
+    # Custom admin routes
     path('admin/dashboard/', views.custom_admin_dashboard, name='custom_admin_dashboard'),
     path('admin/delete-user/', views.delete_user_admin, name='delete_user_admin'),
+    
+    # NEW: Whale data management routes
+    path('admin/user-whales/', views.get_user_whale_data, name='get_user_whale_data'),
+    path('admin/delete-whale/', views.delete_whale_data, name='delete_whale_data'),
 ]
