@@ -8,7 +8,7 @@ Purpose:
     Defines URL patterns for authentication endpoints in the WhaleScale
     application, including login, signup, logout, and session validation.
 
-Author:
+Author: 
     Ciaran Burr
 
 License:
