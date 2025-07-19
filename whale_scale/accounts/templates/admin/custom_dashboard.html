@@ -365,6 +365,195 @@
             padding: 20px;
         }
 
+        /* NEW: Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            max-width: 1200px;
+            max-height: 90vh;
+            width: 95%;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 25px 30px;
+            border-radius: 20px 20px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 2rem;
+            cursor: pointer;
+            padding: 0;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.2s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .modal-body {
+            padding: 30px;
+        }
+
+        .detail-tabs {
+            display: flex;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #e1e5e9;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 12px 20px;
+            cursor: pointer;
+            font-size: 1rem;
+            color: #666;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .detail-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            border-left: 4px solid #667eea;
+        }
+
+        .detail-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .measurements-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .measurements-table th,
+        .measurements-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e1e5e9;
+        }
+
+        .measurements-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .measurements-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .btn-delete-measurement {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .btn-delete-measurement:hover {
+            background: #c82333;
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .summary-number {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .summary-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
         @media (max-width: 768px) {
             .admin-container {
                 padding: 10px;
@@ -494,6 +683,75 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- NEW: Whale Details Modal -->
+    <div class="modal-overlay" id="whaleModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="modalTitle">🐋 Whale Details</div>
+                <button class="close-btn" onclick="closeWhaleModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-tabs">
+                    <button class="tab-btn active" onclick="showTab('overview')">Overview</button>
+                    <button class="tab-btn" onclick="showTab('measurements')">Measurements</button>
+                    <button class="tab-btn" onclick="showTab('images')">Images</button>
+                    <button class="tab-btn" onclick="showTab('analysis')">Analysis</button>
+                </div>
+
+                <div id="overview-tab" class="tab-content active">
+                    <div class="summary-cards" id="summaryCards">
+                        <!-- Summary cards will be populated by JavaScript -->
+                    </div>
+                    <div class="detail-grid" id="whaleOverview">
+                        <!-- Whale overview will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <div id="measurements-tab" class="tab-content">
+                    <h3>Measurement Summary</h3>
+                    <div id="measurementSummary">
+                        <!-- Measurement summary will be populated by JavaScript -->
+                    </div>
+                    
+                    <h3 style="margin-top: 30px;">All Measurements</h3>
+                    <table class="measurements-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>Value</th>
+                                <th>Image</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="measurementsTableBody">
+                            <!-- Measurements will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="images-tab" class="tab-content">
+                    <div id="imagesGrid">
+                        <!-- Images will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <div id="analysis-tab" class="tab-content">
+                    <h3>Body Condition Results</h3>
+                    <div id="bodyConditionData">
+                        <!-- Body condition data will be populated by JavaScript -->
+                    </div>
+                    
+                    <h3 style="margin-top: 30px;">Xcertainty Analysis</h3>
+                    <div id="xcertaintyData">
+                        <!-- Xcertainty data will be populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -638,9 +896,243 @@
             });
         }
 
-        // View whale details (placeholder)
+        // View whale details - NOW FUNCTIONAL!
         function viewWhaleDetails(whaleId) {
-            alert('Viewing details for whale: ' + whaleId + '\n\nThis feature will show detailed measurement history and statistics.');
+            // Get the user ID from the current expanded row
+            const expandedRow = document.querySelector('.expandable-row.expanded');
+            if (!expandedRow) {
+                alert('Error: Could not determine user for this whale');
+                return;
+            }
+            
+            const userId = expandedRow.getAttribute('data-user-id');
+            
+            // Show loading modal
+            showWhaleModal();
+            document.getElementById('modalTitle').textContent = '🐋 Loading whale details...';
+            document.getElementById('whaleOverview').innerHTML = '<div style="text-align: center; padding: 40px;"><div style="color: #666;">Loading detailed whale information...</div></div>';
+            
+            // Fetch detailed whale data
+            fetch('/accounts/admin/whale-details/?whale_id=' + whaleId + '&user_id=' + userId, {
+                method: 'GET',
+                credentials: 'include'
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.success) {
+                    populateWhaleModal(data);
+                } else {
+                    alert('Error loading whale details: ' + data.error);
+                    closeWhaleModal();
+                }
+            })
+            .catch(function(error) {
+                console.error('Error:', error);
+                alert('Error loading whale details');
+                closeWhaleModal();
+            });
+        }
+
+        function showWhaleModal() {
+            document.getElementById('whaleModal').classList.add('show');
+            document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        }
+
+        function closeWhaleModal() {
+            document.getElementById('whaleModal').classList.remove('show');
+            document.body.style.overflow = 'auto';
+        }
+
+        function showTab(tabName) {
+            // Hide all tabs
+            const tabs = document.querySelectorAll('.tab-content');
+            tabs.forEach(function(tab) {
+                tab.classList.remove('active');
+            });
+
+            // Remove active class from all tab buttons
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            tabBtns.forEach(function(btn) {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function populateWhaleModal(data) {
+            const whaleInfo = data.whale_info;
+            
+            // Update modal title
+            document.getElementById('modalTitle').textContent = '🐋 ' + whaleInfo.whale_id + ' Details';
+            
+            // Populate summary cards
+            const summaryHTML = 
+                '<div class="summary-card">' +
+                    '<div class="summary-number">' + whaleInfo.total_images + '</div>' +
+                    '<div class="summary-label">Total Images</div>' +
+                '</div>' +
+                '<div class="summary-card">' +
+                    '<div class="summary-number">' + data.total_measurements + '</div>' +
+                    '<div class="summary-label">Measurements</div>' +
+                '</div>' +
+                '<div class="summary-card">' +
+                    '<div class="summary-number">' + data.total_storage_mb + ' MB</div>' +
+                    '<div class="summary-label">Storage Used</div>' +
+                '</div>' +
+                '<div class="summary-card">' +
+                    '<div class="summary-number">' + data.body_condition_data.length + '</div>' +
+                    '<div class="summary-label">Body Condition Results</div>' +
+                '</div>';
+            
+            document.getElementById('summaryCards').innerHTML = summaryHTML;
+            
+            // Populate whale overview
+            const overviewHTML =
+                '<div class="detail-card">' +
+                    '<div class="detail-label">Whale Name</div>' +
+                    '<div class="detail-value">' + whaleInfo.whale_name + '</div>' +
+                '</div>' +
+                '<div class="detail-card">' +
+                    '<div class="detail-label">Whale ID</div>' +
+                    '<div class="detail-value">' + whaleInfo.whale_id + '</div>' +
+                '</div>' +
+                '<div class="detail-card">' +
+                    '<div class="detail-label">First Upload</div>' +
+                    '<div class="detail-value">' + whaleInfo.first_upload + '</div>' +
+                '</div>' +
+                '<div class="detail-card">' +
+                    '<div class="detail-label">Last Upload</div>' +
+                    '<div class="detail-value">' + whaleInfo.last_upload + '</div>' +
+                '</div>';
+            
+            document.getElementById('whaleOverview').innerHTML = overviewHTML;
+            
+            // Populate measurement summary
+            let measurementSummaryHTML = '<div class="detail-grid">';
+            data.measurement_summary.forEach(function(summary) {
+                measurementSummaryHTML +=
+                    '<div class="detail-card">' +
+                        '<div class="detail-label">' + summary.type + '</div>' +
+                        '<div class="detail-value">' + summary.count + ' measurements</div>' +
+                        '<div style="font-size: 0.9rem; color: #666; margin-top: 5px;">Avg: ' + summary.average_value + '</div>' +
+                    '</div>';
+            });
+            measurementSummaryHTML += '</div>';
+            document.getElementById('measurementSummary').innerHTML = measurementSummaryHTML;
+            
+            // Populate measurements table
+            let measurementsHTML = '';
+            data.measurement_details.forEach(function(measurement) {
+                measurementsHTML +=
+                    '<tr>' +
+                        '<td>' + measurement.type + '</td>' +
+                        '<td>' + measurement.name + '</td>' +
+                        '<td>' + (measurement.value || 'N/A') + '</td>' +
+                        '<td>' + measurement.image_filename + '</td>' +
+                        '<td>' + measurement.date + '</td>' +
+                        '<td>' +
+                            '<button class="btn-delete-measurement" onclick="deleteMeasurement(' + measurement.id + ')">' +
+                                'Delete' +
+                            '</button>' +
+                        '</td>' +
+                    '</tr>';
+            });
+            document.getElementById('measurementsTableBody').innerHTML = measurementsHTML;
+            
+            // Populate images grid
+            let imagesHTML = '<div class="detail-grid">';
+            data.image_details.forEach(function(image) {
+                imagesHTML +=
+                    '<div class="detail-card">' +
+                        '<div class="detail-label">Image</div>' +
+                        '<div class="detail-value">' + image.filename + '</div>' +
+                        '<div style="font-size: 0.9rem; color: #666; margin-top: 5px;">' +
+                            'Size: ' + image.storage_mb + ' MB<br>' +
+                            'Dimensions: ' + image.dimensions + '<br>' +
+                            'Measurements: ' + image.measurement_count +
+                        '</div>' +
+                    '</div>';
+            });
+            imagesHTML += '</div>';
+            document.getElementById('imagesGrid').innerHTML = imagesHTML;
+            
+            // Populate body condition data
+            if (data.body_condition_data.length > 0) {
+                let bodyConditionHTML = '<div class="detail-grid">';
+                data.body_condition_data.forEach(function(result) {
+                    bodyConditionHTML +=
+                        '<div class="detail-card">' +
+                            '<div class="detail-label">Body Volume</div>' +
+                            '<div class="detail-value">' + (result.body_volume || 'N/A') + '</div>' +
+                            '<div style="font-size: 0.9rem; color: #666; margin-top: 5px;">' +
+                                'Method: ' + (result.bv_method || 'N/A') + '<br>' +
+                                'Date: ' + result.date +
+                            '</div>' +
+                        '</div>';
+                });
+                bodyConditionHTML += '</div>';
+                document.getElementById('bodyConditionData').innerHTML = bodyConditionHTML;
+            } else {
+                document.getElementById('bodyConditionData').innerHTML = '<p>No body condition results available.</p>';
+            }
+            
+            // Populate Xcertainty data
+            if (data.xcertainty_data.length > 0) {
+                let xcertaintyHTML = '<div class="detail-grid">';
+                data.xcertainty_data.forEach(function(analysis) {
+                    xcertaintyHTML +=
+                        '<div class="detail-card">' +
+                            '<div class="detail-label">' + analysis.analysis_type + '</div>' +
+                            '<div class="detail-value">' + (analysis.convergence_success ? 'Success' : 'Failed') + '</div>' +
+                            '<div style="font-size: 0.9rem; color: #666; margin-top: 5px;">' +
+                                'Date: ' + analysis.date + '<br>' +
+                                'Iterations: ' + analysis.niter +
+                            '</div>' +
+                        '</div>';
+                });
+                xcertaintyHTML += '</div>';
+                document.getElementById('xcertaintyData').innerHTML = xcertaintyHTML;
+            } else {
+                document.getElementById('xcertaintyData').innerHTML = '<p>No Xcertainty analysis results available.</p>';
+            }
+        }
+
+        function deleteMeasurement(measurementId) {
+            if (!confirm('Are you sure you want to delete this measurement? This action cannot be undone.')) {
+                return;
+            }
+
+            fetch('/accounts/admin/delete-measurement/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                credentials: 'include',
+                body: JSON.stringify({ measurement_id: measurementId })
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.success) {
+                    alert(data.message);
+                    // Refresh the modal data
+                    const modalTitle = document.getElementById('modalTitle').textContent;
+                    const whaleId = modalTitle.split(' ')[1]; // Extract whale ID from title
+                    viewWhaleDetails(whaleId);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(function(error) {
+                console.error('Error:', error);
+                alert('An error occurred while deleting the measurement.');
+            });
         }
 
         // Logout function
