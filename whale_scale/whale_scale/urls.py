@@ -20,5 +20,5 @@ from django.urls import path, include
 urlpatterns = [
     path('api/', include('main.urls')),
     path('accounts/', include('accounts.urls')),  # Add this line
-    path("django-admin/", admin.site.urls),  # Changed from "admin/"
+    path("backend-admin-panel/", admin.site.urls),  # Very specific path
 ]
