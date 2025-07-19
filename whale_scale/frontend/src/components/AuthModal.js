@@ -140,8 +140,13 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       }
 
       if (response.ok) {
-        onAuthSuccess(data);
-        onClose();
+        // Check if there's a redirect URL and use it
+        if (data.redirect_url) {
+          window.location.href = data.redirect_url;
+        } else {
+          onAuthSuccess(data);
+          onClose();
+        }
       } else {
         setError(data.error || `Request failed with status ${response.status}`);
       }
