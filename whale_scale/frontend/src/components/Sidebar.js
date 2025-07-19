@@ -216,7 +216,7 @@ export default function Sidebar({
       
       {/* ONLY NEW THING: Simple checkbox underneath */}
       {hasAutoScrape && (
-        <div style={{ fontSize: '11px', marginTop: '3px', color: '#ccc' }}>
+        <div style={{ fontSize: '11px', marginTop: '3px', color: '#ffffff' }}>
           <input
             type="checkbox"
             id={`auto-${name}`}
@@ -303,7 +303,7 @@ export default function Sidebar({
         {!formData.whaleName && (
           <div style={{ 
             fontSize: '11px', 
-            color: '#888', 
+            color: '#FFFFFF', 
             marginTop: '3px',
             fontStyle: 'italic'
           }}>
