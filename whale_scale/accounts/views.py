@@ -23,6 +23,10 @@ from .models import UserProfile
 import json
 import logging
 
+# ADD THESE NEW IMPORTS
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required, user_passes_test
+
 # Set up logging
 logger = logging.getLogger(__name__)
 
@@ -179,3 +183,64 @@ def get_csrf_token(request):
     This endpoint should be called before any POST request that requires CSRF protection.
     """
     return JsonResponse({"detail": "CSRF cookie set"})
+
+# ===========================
+# NEW CUSTOM ADMIN FUNCTIONS
+# ===========================
+
+def is_admin(user):
+    """Check if user is the specific admin user"""
+    return user.is_authenticated and user.username == '@dmin' and user.is_superuser
+
+@user_passes_test(is_admin, login_url='/')
+def custom_admin_dashboard(request):
+    """Custom admin dashboard that looks modern"""
+    # Get all users with their profiles
+    users = User.objects.all().select_related('profile')
+    
+    # Get some stats
+    total_users = users.count()
+    regular_users = users.filter(is_superuser=False).count()
+    users_with_location = users.filter(profile__location__isnull=False).exclude(profile__location='').count()
+    
+    context = {
+        'users': users,
+        'stats': {
+            'total_users': total_users,
+            'regular_users': regular_users,
+            'admin_users': total_users - regular_users,
+            'users_with_location': users_with_location,
+        }
+    }
+    
+    return render(request, 'admin/custom_dashboard.html', context)
+
+@user_passes_test(is_admin, login_url='/')
+@require_http_methods(["POST"])
+def delete_user_admin(request):
+    """Delete a user via AJAX"""
+    try:
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+        
+        if not user_id:
+            return JsonResponse({'error': 'User ID required'}, status=400)
+        
+        user = User.objects.get(id=user_id)
+        
+        # Don't allow deleting the admin user
+        if user.username == '@dmin':
+            return JsonResponse({'error': 'Cannot delete admin user'}, status=400)
+        
+        username = user.username
+        user.delete()
+        
+        return JsonResponse({
+            'success': True,
+            'message': f'User {username} deleted successfully'
+        })
+        
+    except User.DoesNotExist:
+        return JsonResponse({'error': 'User not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
