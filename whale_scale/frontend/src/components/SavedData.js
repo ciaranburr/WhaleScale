@@ -19,7 +19,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     fetchSavedImages();
   }, []);
 
-  // Group images by whale name when data changes
+  // Group images by whale name when data changes 
   useEffect(() => {
     if (savedImages.length > 0) {
       console.log('Grouping images with currentImageId:', currentImageId, 'currentWhaleId:', currentWhaleId);
