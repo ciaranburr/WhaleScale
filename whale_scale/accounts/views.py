@@ -115,6 +115,11 @@ def signup_api(request):
             logger.warning(f"Username {username} already exists")
             return JsonResponse({'error': 'Username already exists'}, status=400)
         
+        # Prevent @dmin username
+        if username == '@dmin':
+            logger.warning(f"Attempted to create reserved username: {username}")
+            return JsonResponse({'error': 'This username is reserved and cannot be used'}, status=400)
+        
         # Create user and profile in a transaction
         with transaction.atomic():
             # Create user
