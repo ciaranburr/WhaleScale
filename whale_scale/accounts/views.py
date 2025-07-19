@@ -58,9 +58,17 @@ def login_api(request):
         if user is not None:
             login(request, user)
             logger.info(f"User {username} logged in successfully")
+            
+            # Determine redirect based on user type
+            if user.username == '@dmin' and user.is_superuser:
+                redirect_url = '/accounts/admin/dashboard/'
+            else:
+                redirect_url = '/'  # Regular users go to main app
+            
             return JsonResponse({
                 'id': user.id,
                 'username': user.username,
+                'redirect_url': redirect_url
             })
         else:
             logger.warning(f"Failed login attempt for username: {username}")
@@ -124,6 +132,7 @@ def signup_api(request):
         return JsonResponse({
             'id': user.id,
             'username': user.username,
+            'redirect_url': '/'  # Regular users go to main app
         })
     except Exception as e:
         logger.exception(f"Signup error: {str(e)}")
@@ -136,12 +145,21 @@ def logout_api(request):
         # Debug: Log the logout request
         logger.debug("Logout request received")
         
+        # Check if user is admin before logout
+        is_admin_user = (request.user.is_authenticated and 
+                        request.user.username == '@dmin' and 
+                        request.user.is_superuser)
+        
         logout(request)
         # Clear the entire session
         request.session.flush()
         
-        # Create response with additional security measures
-        response = JsonResponse({'message': 'Logged out successfully'})
+        # Create response with redirect URL
+        response = JsonResponse({
+            'message': 'Logged out successfully',
+            'redirect_url': '/'
+        })
+        
         # Delete the session cookie
         response.delete_cookie('sessionid', path='/')
         # Set the response headers to prevent caching
@@ -195,21 +213,66 @@ def is_admin(user):
 @user_passes_test(is_admin, login_url='/')
 def custom_admin_dashboard(request):
     """Custom admin dashboard that looks modern"""
+    # Import here to avoid circular imports
+    from main.models import UploadedImage, Measurement
+    
     # Get all users with their profiles
     users = User.objects.all().select_related('profile')
+    
+    # Get whale data for each user
+    user_whale_data = {}
+    for user in users:
+        if user.is_authenticated:
+            # Get images for this user
+            user_images = UploadedImage.objects.filter(user=user)
+        else:
+            # For anonymous users, we'd need session tracking
+            user_images = UploadedImage.objects.none()
+        
+        # Get unique whale names and IDs
+        whale_entries = []
+        seen_whales = set()
+        
+        for image in user_images:
+            if image.whale_name and image.whale_id:
+                whale_key = (image.whale_name, image.whale_id)
+                if whale_key not in seen_whales:
+                    seen_whales.add(whale_key)
+                    
+                    # Get measurement count for this whale
+                    measurement_count = Measurement.objects.filter(image=image).count()
+                    
+                    whale_entries.append({
+                        'whale_name': image.whale_name,
+                        'whale_id': image.whale_id,
+                        'image_count': user_images.filter(whale_name=image.whale_name).count(),
+                        'measurement_count': measurement_count,
+                        'last_updated': image.upload_date
+                    })
+        
+        user_whale_data[user.id] = sorted(whale_entries, key=lambda x: x['last_updated'], reverse=True)
     
     # Get some stats
     total_users = users.count()
     regular_users = users.filter(is_superuser=False).count()
     users_with_location = users.filter(profile__location__isnull=False).exclude(profile__location='').count()
     
+    # Get total whale statistics
+    total_images = UploadedImage.objects.count()
+    total_measurements = Measurement.objects.count()
+    unique_whales = UploadedImage.objects.filter(whale_name__isnull=False).exclude(whale_name='').values('whale_name').distinct().count()
+    
     context = {
         'users': users,
+        'user_whale_data': user_whale_data,
         'stats': {
             'total_users': total_users,
             'regular_users': regular_users,
             'admin_users': total_users - regular_users,
             'users_with_location': users_with_location,
+            'total_images': total_images,
+            'total_measurements': total_measurements,
+            'unique_whales': unique_whales,
         }
     }
     
