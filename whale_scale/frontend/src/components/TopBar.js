@@ -268,6 +268,29 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
           {user ? (
             <div className="user-info" role="status" aria-live="polite">
               <span className="username">Hi, {user.username}</span>
+              
+              {/* Admin Panel Button - only show for admin users */}
+              {user.username === '@dmin' && (
+                <button 
+                  className="admin-panel-button" 
+                  onClick={() => window.location.href = '/accounts/admin/dashboard/'}
+                  aria-label="Go to admin panel"
+                  style={{
+                    background: '#667eea',
+                    color: 'white',
+                    border: 'none',
+                    padding: '6px 12px',
+                    borderRadius: '4px',
+                    marginRight: '10px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  🛠️ Admin Panel
+                </button>
+              )}
+              
               <button 
                 className="logout-button" 
                 onClick={handleLogout}
