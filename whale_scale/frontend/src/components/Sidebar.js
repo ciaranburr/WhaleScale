@@ -1,21 +1,38 @@
 // File: sidebar.js
-// Authors: Alan Qiao, August Hao, Ciaran Burr
-// Purpose: Enhanced sidebar with whale name persistence between images
-// UPDATED: Added whale name persistence and auto-increment features
+// Enhanced version with auto-scrape checkboxes for metadata fields
 
 "use client";
 import React, { useState, useEffect } from "react";
 import "./Sidebar.css";
 
-// Use window.location.origin to determine the base URL dynamically
 const API_BASE_URL = window.location.origin;
 
-export default function Sidebar({ metadata, formData, onImageUpload, onSubmit, onInputChange, isExtractingMetadata, onShowSavedData, currentWhaleId }) {
+export default function Sidebar({ 
+  metadata, 
+  formData, 
+  onImageUpload, 
+  onSubmit, 
+  onInputChange, 
+  isExtractingMetadata, 
+  onShowSavedData, 
+  currentWhaleId 
+}) {
   const [error, setError] = useState("");
   const [inputConflict, setInputConflict] = useState(false);
   const [user, setUser] = useState(null);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   
+  // NEW: Auto-scrape settings state
+  const [autoScrapeSettings, setAutoScrapeSettings] = useState({
+    altitude: true,
+    focalLength: true,
+    imageWidth: true,
+    imageHeight: true,
+    fov: true,
+    sensorWidth: false, // Often manual since it's not always in EXIF
+    altitudeOffset: false // Always manual
+  });
+
   // Check authentication status on component mount
   useEffect(() => {
     checkAuthStatus();
@@ -30,11 +47,30 @@ export default function Sidebar({ metadata, formData, onImageUpload, onSubmit, o
     };
 
     window.addEventListener('authStateChanged', handleAuthStateChange);
-
     return () => {
       window.removeEventListener('authStateChanged', handleAuthStateChange);
     };
   }, []);
+
+  // NEW: Handle metadata updates with auto-scrape logic
+  useEffect(() => {
+    if (metadata && Object.keys(metadata).length > 0) {
+      console.log('Processing metadata with auto-scrape settings:', autoScrapeSettings);
+      
+      // Only auto-update fields that have auto-scrape enabled AND the field is empty or user hasn't manually edited it
+      Object.entries(autoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
+        if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+          // Only update if current value is empty or if this is fresh metadata extraction
+          if (!formData[fieldName] || formData[fieldName] === "" || isExtractingMetadata) {
+            console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]}`);
+            onInputChange(fieldName, metadata[fieldName]);
+          } else {
+            console.log(`Skipping auto-scrape for ${fieldName} - user has manual value`);
+          }
+        }
+      });
+    }
+  }, [metadata, autoScrapeSettings, isExtractingMetadata]);
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -90,7 +126,21 @@ export default function Sidebar({ metadata, formData, onImageUpload, onSubmit, o
     setInputConflict(false);
   };
 
-  // NEW: Function to clear whale name (useful for starting fresh)
+  // NEW: Function to handle auto-scrape checkbox changes
+  const handleAutoScrapeChange = (fieldName, enabled) => {
+    setAutoScrapeSettings(prev => ({
+      ...prev,
+      [fieldName]: enabled
+    }));
+    
+    // If enabling auto-scrape and we have metadata, immediately apply it
+    if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+      console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
+      handleChange(fieldName, metadata[fieldName]);
+    }
+  };
+
+  // Function to clear whale name
   const handleClearWhaleName = () => {
     handleChange("whaleName", "");
   };
@@ -162,19 +212,60 @@ export default function Sidebar({ metadata, formData, onImageUpload, onSubmit, o
     fontWeight: "bold"
   };
 
-  const renderInput = (label, name, disabled = false) => (
+  const checkboxStyle = {
+    marginRight: "5px"
+  };
+
+  const autoScrapeContainerStyle = {
+    display: "flex",
+    alignItems: "center",
+    fontSize: "12px",
+    color: "#4CAF50",
+    marginTop: "3px"
+  };
+
+  // NEW: Enhanced input renderer with auto-scrape checkboxes
+  const renderInputWithAutoScrape = (label, name, disabled = false, showAutoScrape = true) => (
     <div className="input-group">
-      <label htmlFor={`input-${name}`} style={labelStyle}>{label}</label>
+      <label htmlFor={`input-${name}`} style={labelStyle}>
+        {label}
+        {name === "altitudeOffset" && (
+          <span style={{ fontSize: '11px', color: '#FFE082', marginLeft: '5px' }}>
+            (Added to GPS altitude)
+          </span>
+        )}
+      </label>
       <input
         type="number"
         id={`input-${name}`}
         name={name}
-        value={formData[name]}
+        value={formData[name] || ""}
         disabled={disabled || isExtractingMetadata}
         onChange={(e) => handleChange(name, e.target.value)}
         aria-describedby={`${name}-help`}
+        style={{
+          backgroundColor: autoScrapeSettings[name] && !disabled ? '#e8f5e8' : 'white',
+          border: autoScrapeSettings[name] && !disabled ? '2px solid #4CAF50' : '1px solid #ccc'
+        }}
       />
       <span id={`${name}-help`} className="sr-only">Enter the {label.toLowerCase()}</span>
+      
+      {/* Auto-scrape checkbox */}
+      {showAutoScrape && autoScrapeSettings.hasOwnProperty(name) && (
+        <div style={autoScrapeContainerStyle}>
+          <input
+            type="checkbox"
+            id={`auto-${name}`}
+            checked={autoScrapeSettings[name]}
+            onChange={(e) => handleAutoScrapeChange(name, e.target.checked)}
+            style={checkboxStyle}
+            disabled={isExtractingMetadata}
+          />
+          <label htmlFor={`auto-${name}`} style={{ fontSize: '11px', cursor: 'pointer' }}>
+            Auto-scrape from image
+          </label>
+        </div>
+      )}
     </div>
   );
 
@@ -190,6 +281,53 @@ export default function Sidebar({ metadata, formData, onImageUpload, onSubmit, o
           <input type="file" id="image-upload" accept="image/*" onChange={handleImageUpload} style={{ display: "none" }} aria-describedby="upload-help" />
         </label>
         <p id="upload-help" className="sr-only">Choose an image to upload for processing.</p>
+      </div>
+
+      {/* Auto-Scrape Settings Panel */}
+      <div className="auto-scrape-panel" style={{
+        backgroundColor: '#f0f8ff',
+        padding: '10px',
+        borderRadius: '4px',
+        marginBottom: '15px',
+        border: '1px solid #2196F3'
+      }}>
+        <h4 style={{ color: '#2196F3', margin: '0 0 8px 0', fontSize: '14px' }}>
+          🔧 Auto-Scrape Settings
+        </h4>
+        <p style={{ fontSize: '11px', color: '#666', margin: '0 0 8px 0' }}>
+          Choose which fields to auto-fill from image metadata:
+        </p>
+        
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', fontSize: '11px' }}>
+          {Object.entries(autoScrapeSettings).map(([field, enabled]) => {
+            // Skip fields that should never be auto-scraped
+            if (field === 'altitudeOffset') return null;
+            
+            const fieldLabels = {
+              altitude: 'Altitude',
+              focalLength: 'Focal Length',
+              imageWidth: 'Image Width',
+              imageHeight: 'Image Height',
+              fov: 'Field of View',
+              sensorWidth: 'Sensor Width'
+            };
+            
+            return (
+              <label key={field} style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => handleAutoScrapeChange(field, e.target.checked)}
+                  style={{ marginRight: '4px' }}
+                  disabled={isExtractingMetadata}
+                />
+                <span style={{ color: enabled ? '#4CAF50' : '#666' }}>
+                  {fieldLabels[field]}
+                </span>
+              </label>
+            );
+          })}
+        </div>
       </div>
 
       {/* Enhanced whale name input with persistence info */}
@@ -277,13 +415,14 @@ export default function Sidebar({ metadata, formData, onImageUpload, onSubmit, o
         </div>
       )}
 
-      {renderInput("Altitude (m)", "altitude", false)}
-      {renderInput("Altitude Offset (m)", "altitudeOffset", false)}
-      {renderInput("Image Width (px)", "imageWidth", false)}
-      {renderInput("Image Height (px)", "imageHeight", false)}
-      {renderInput("Focal Length (mm)", "focalLength", false)}
-      {renderInput("Field of View (°)", "fov", false)}
-      {renderInput("Sensor Width (mm)", "sensorWidth", false)}
+      {/* Enhanced input fields with auto-scrape checkboxes */}
+      {renderInputWithAutoScrape("Altitude (m)", "altitude")}
+      {renderInputWithAutoScrape("Altitude Offset (m)", "altitudeOffset", false, false)}
+      {renderInputWithAutoScrape("Image Width (px)", "imageWidth")}
+      {renderInputWithAutoScrape("Image Height (px)", "imageHeight")}
+      {renderInputWithAutoScrape("Focal Length (mm)", "focalLength")}
+      {renderInputWithAutoScrape("Field of View (°)", "fov")}
+      {renderInputWithAutoScrape("Sensor Width (mm)", "sensorWidth")}
 
       <div className="input-group">
         <label htmlFor="width-segments" style={labelStyle}>
