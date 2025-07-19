@@ -698,7 +698,6 @@
                     <button class="tab-btn active" onclick="showTab('overview')">Overview</button>
                     <button class="tab-btn" onclick="showTab('measurements')">Measurements</button>
                     <button class="tab-btn" onclick="showTab('images')">Images</button>
-                    <button class="tab-btn" onclick="showTab('analysis')">Analysis</button>
                 </div>
 
                 <div id="overview-tab" class="tab-content active">
@@ -727,13 +726,6 @@
 
                 <div id="images-tab" class="tab-content">
                     <div id="imagesGrid"></div>
-                </div>
-
-                <div id="analysis-tab" class="tab-content">
-                    <h3>Body Condition Results</h3>
-                    <div id="bodyConditionData"></div>
-                    <h3 style="margin-top: 30px;">Xcertainty Analysis</h3>
-                    <div id="xcertaintyData"></div>
                 </div>
             </div>
         </div>
@@ -943,10 +935,6 @@
                 '<div class="summary-card">' +
                     '<div class="summary-number">' + data.total_storage_mb + ' MB</div>' +
                     '<div class="summary-label">Storage Used</div>' +
-                '</div>' +
-                '<div class="summary-card">' +
-                    '<div class="summary-number">' + data.body_condition_data.length + '</div>' +
-                    '<div class="summary-label">Body Condition Results</div>' +
                 '</div>';
             
             document.getElementById('summaryCards').innerHTML = summaryHTML;
@@ -1016,44 +1004,6 @@
             });
             imagesHTML += '</div>';
             document.getElementById('imagesGrid').innerHTML = imagesHTML;
-            
-            if (data.body_condition_data.length > 0) {
-                let bodyConditionHTML = '<div class="detail-grid">';
-                data.body_condition_data.forEach(function(result) {
-                    bodyConditionHTML +=
-                        '<div class="detail-card">' +
-                            '<div class="detail-label">Body Volume</div>' +
-                            '<div class="detail-value">' + (result.body_volume || 'N/A') + '</div>' +
-                            '<div style="font-size: 0.9rem; color: #666; margin-top: 5px;">' +
-                                'Method: ' + (result.bv_method || 'N/A') + '<br>' +
-                                'Date: ' + result.date +
-                            '</div>' +
-                        '</div>';
-                });
-                bodyConditionHTML += '</div>';
-                document.getElementById('bodyConditionData').innerHTML = bodyConditionHTML;
-            } else {
-                document.getElementById('bodyConditionData').innerHTML = '<p>No body condition results available.</p>';
-            }
-            
-            if (data.xcertainty_data.length > 0) {
-                let xcertaintyHTML = '<div class="detail-grid">';
-                data.xcertainty_data.forEach(function(analysis) {
-                    xcertaintyHTML +=
-                        '<div class="detail-card">' +
-                            '<div class="detail-label">' + analysis.analysis_type + '</div>' +
-                            '<div class="detail-value">' + (analysis.convergence_success ? 'Success' : 'Failed') + '</div>' +
-                            '<div style="font-size: 0.9rem; color: #666; margin-top: 5px;">' +
-                                'Date: ' + analysis.date + '<br>' +
-                                'Iterations: ' + analysis.niter +
-                            '</div>' +
-                        '</div>';
-                });
-                xcertaintyHTML += '</div>';
-                document.getElementById('xcertaintyData').innerHTML = xcertaintyHTML;
-            } else {
-                document.getElementById('xcertaintyData').innerHTML = '<p>No Xcertainty analysis results available.</p>';
-            }
         }
 
         function deleteMeasurement(measurementId) {
