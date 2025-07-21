@@ -1,4 +1,4 @@
-// XcertaintyTab.js - FIXED VERSION with proper error handling and data flow 
+// XcertaintyTab.js - ENHANCED with Analysis Type Descriptions
 
 import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';
@@ -6,7 +6,7 @@ import './XcertaintyTab.css';
 const XcertaintyTab = ({ currentWhaleId, formData }) => {
   const [analysisType, setAnalysisType] = useState('independent_length');
   const [parameters, setParameters] = useState({
-    niter: 1000,  // Reduced for faster testing 
+    niter: 1000,
     thin: 1,
     summary_burn: 0.5
   });
@@ -14,7 +14,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [existingAnalyses, setExistingAnalyses] = useState([]);
-  const [showSamples, setShowSamples] = useState(false); // NEW: Toggle for sample arrays
+  const [showSamples, setShowSamples] = useState(false);
   
   // State for measurement selection
   const [savedImages, setSavedImages] = useState([]);
@@ -24,6 +24,42 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
   const [availableMeasurements, setAvailableMeasurements] = useState([]);
   const [showMeasurementSelector, setShowMeasurementSelector] = useState(false);
   const [loadingMeasurements, setLoadingMeasurements] = useState(false);
+
+  // NEW: Analysis type descriptions with data requirements
+  const analysisTypeInfo = {
+    independent_length: {
+      title: "Independent Length",
+      description: "Treats each measurement as completely independent. Best for single measurements or unrelated data.",
+      dataNeeds: "• Any whale measurements\n• Camera parameters (focal length, altitude)\n• No special requirements",
+      status: "✅ WORKING",
+      statusColor: "#4CAF50",
+      example: "Single measurement of different whales, or measurements where no relationship is expected."
+    },
+    nondecreasing_length: {
+      title: "Non-decreasing Length", 
+      description: "Ensures measurements never decrease over time. Perfect for growth studies.",
+      dataNeeds: "• Multiple measurements of SAME whale\n• Measurements from different dates/times\n• Proper time ordering (oldest to newest)",
+      status: "🟡 READY TO IMPLEMENT",
+      statusColor: "#FF9800",
+      example: "Moby measured at 6 months, 1 year, 2 years - each measurement ≥ previous."
+    },
+    growth_curve: {
+      title: "Growth Curve",
+      description: "Fits biological growth models across population. Predicts adult size from juvenile data.",
+      dataNeeds: "• Multiple whales at different life stages\n• Age information for each whale\n• Birth year estimates\n• Population/group data",
+      status: "🔴 NEEDS MORE DATA",
+      statusColor: "#F44336", 
+      example: "Model how fast your whale population grows, predict adult sizes."
+    },
+    calibration: {
+      title: "Calibration",
+      description: "Uses known reference objects to improve measurement accuracy.",
+      dataNeeds: "• Some measurements with known true lengths\n• Reference objects (rulers, known whales)\n• Regular measurements to calibrate",
+      status: "🟡 READY TO TEST",
+      statusColor: "#FF9800",
+      example: "Measure a 10m pole in your photos, then use that to calibrate whale measurements."
+    }
+  };
 
   useEffect(() => {
     fetchExistingAnalyses();
@@ -143,6 +179,10 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       }
       
       console.log(`Found ${allMeasurements.length} measurements for whale ${whaleId}`);
+      
+      // Sort measurements by date for time-ordered analyses
+      allMeasurements.sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
+      
       setAvailableMeasurements(allMeasurements);
       setSelectedMeasurements(allMeasurements.map(m => m.id));
       
@@ -168,10 +208,6 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       console.error('Error fetching analyses:', err);
     }
   };
-
-  // FIXED: Prepare data for Xcertainty analysis with proper structure
-  // Add this debug code right before your parse request in XcertaintyTab.js
-  // Replace the prepareObservationData function with this version:
 
   const prepareObservationData = () => {
     if (!selectedWhaleId || selectedMeasurements.length === 0) {
@@ -473,7 +509,6 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
     return cookieValue;
   };
 
-  // Rest of your component remains the same...
   const getMeasurementTypeDisplay = (measurement) => {
     switch (measurement.measurement_type) {
       case 'ruler_complete':
@@ -499,7 +534,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
     }
   };
 
-  // ... [Rest of your render methods stay the same] ...
+  const currentAnalysisInfo = analysisTypeInfo[analysisType];
 
   return (
     <div className="xcertainty-tab">
@@ -541,6 +576,67 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
                 <option value="calibration">Calibration</option>
               </select>
             </label>
+          </div>
+
+          {/* NEW: Analysis Type Information Card */}
+          <div className="analysis-info-card" style={{
+            border: '2px solid #e0e0e0',
+            borderRadius: '8px',
+            padding: '16px',
+            margin: '16px 0',
+            backgroundColor: '#f9f9f9'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '12px'
+            }}>
+              <h4 style={{ margin: 0, color: '#333' }}>
+                {currentAnalysisInfo.title}
+              </h4>
+              <span style={{
+                background: currentAnalysisInfo.statusColor,
+                color: 'white',
+                padding: '4px 8px',
+                borderRadius: '4px',
+                fontSize: '12px',
+                fontWeight: 'bold'
+              }}>
+                {currentAnalysisInfo.status}
+              </span>
+            </div>
+            
+            <p style={{ margin: '8px 0', color: '#666', fontSize: '14px' }}>
+              {currentAnalysisInfo.description}
+            </p>
+            
+            <div style={{ marginBottom: '12px' }}>
+              <strong style={{ color: '#333', fontSize: '13px' }}>Data Requirements:</strong>
+              <pre style={{
+                background: '#fff',
+                padding: '8px',
+                borderRadius: '4px',
+                fontSize: '12px',
+                margin: '4px 0',
+                border: '1px solid #ddd',
+                whiteSpace: 'pre-line'
+              }}>
+                {currentAnalysisInfo.dataNeeds}
+              </pre>
+            </div>
+            
+            <div>
+              <strong style={{ color: '#333', fontSize: '13px' }}>Example Use Case:</strong>
+              <p style={{ 
+                fontSize: '12px', 
+                color: '#666', 
+                margin: '4px 0 0 0',
+                fontStyle: 'italic'
+              }}>
+                {currentAnalysisInfo.example}
+              </p>
+            </div>
           </div>
 
           <div className="analysis-parameters">
@@ -585,7 +681,6 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
             </div>
           </div>
 
-          {/* NEW: Sample toggle */}
           <div className="sample-toggle">
             <label>
               <input 
