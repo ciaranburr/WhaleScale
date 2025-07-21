@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';
 import XcertaintyResultsDisplay from './XcertaintyResultsDisplay';
 
-const XcertaintyTab = ({ currentWhaleId, formData }) => {
+const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
   const [analysisType, setAnalysisType] = useState('independent_length');
   const [parameters, setParameters] = useState({
     niter: 1000,

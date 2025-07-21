@@ -1116,6 +1116,7 @@ const handleVolumeCalculation = async () => {
           <XcertaintyTab 
             currentWhaleId={currentWhaleId}
             formData={formData}
+            currentImageId={imageId}
             measurements={{
               rulerData,
               manualCurveData,
