@@ -1,4 +1,4 @@
-// XcertaintyTab.js - ENHANCED with Analysis Type Descriptions
+// XcertaintyTab.js - ENHANCED with Analysis Type Descriptions and FIXED whale grouping
 
 import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';
@@ -26,7 +26,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
   const [showMeasurementSelector, setShowMeasurementSelector] = useState(false);
   const [loadingMeasurements, setLoadingMeasurements] = useState(false);
 
-  // NEW: Analysis type descriptions with data requirements
+  // Analysis type descriptions with data requirements
   const analysisTypeInfo = {
     independent_length: {
       title: "Independent Length",
@@ -93,29 +93,133 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
     }
   };
 
+  // FIXED: Updated groupImagesByWhale to match SavedData logic exactly
   const groupImagesByWhale = (images) => {
     const groups = {};
     
     if (!Array.isArray(images)) return;
     
     images.forEach(image => {
-      const whaleId = image.whale_id || `${image.whale_name || 'Unknown'}1`;
-      const displayName = whaleId;
+      // FIXED: Extract whale info using the same logic as SavedData
+      const whaleInfo = extractWhaleInfo(image);
+      const whaleName = whaleInfo.whaleName; // Use whale NAME as grouping key
       
-      if (!groups[whaleId]) {
-        groups[whaleId] = {
-          whale_name: image.whale_name || whaleId.replace(/\d+$/, ''),
-          whale_id: whaleId,
-          display_name: displayName,
+      if (!groups[whaleName]) {
+        groups[whaleName] = {
+          whale_name: whaleName,
+          whale_id: `${whaleName}1`, // Default whale_id for display
+          display_name: whaleName,
           images: [],
           total_measurements: 0
         };
       }
-      groups[whaleId].images.push(image);
-      groups[whaleId].total_measurements += image.measurement_count || 0;
+      
+      // Update the whale_id if we have a more specific one from current session
+      if (whaleInfo.isCurrent && currentWhaleId) {
+        groups[whaleName].whale_id = currentWhaleId;
+        groups[whaleName].display_name = currentWhaleId;
+      } else if (image.whale_id && image.whale_id.startsWith(whaleName)) {
+        // Use the most recent whale_id that matches this whale name
+        const currentNumber = parseInt(groups[whaleName].whale_id.replace(whaleName, '')) || 1;
+        const imageNumber = parseInt(image.whale_id.replace(whaleName, '')) || 1;
+        if (imageNumber >= currentNumber) {
+          groups[whaleName].whale_id = image.whale_id;
+          groups[whaleName].display_name = image.whale_id;
+        }
+      }
+      
+      groups[whaleName].images.push(image);
+      groups[whaleName].total_measurements += image.measurement_count || 0;
     });
     
     setWhaleGroups(groups);
+  };
+
+  // FIXED: Add the same extractWhaleInfo function from SavedData
+  const extractWhaleInfo = (image) => {
+    // Check if this is the exact current session image
+    const isExactCurrentSessionImage = currentWhaleId && formData?.whaleName && 
+      (image.whale_id === currentWhaleId || 
+       (image.whale_name === formData.whaleName && image.whale_id && image.whale_id.startsWith(formData.whaleName)));
+
+    if (isExactCurrentSessionImage && currentWhaleId && formData?.whaleName) {
+      const whaleNumber = currentWhaleId.replace(formData.whaleName, '') || "1";
+      
+      return {
+        whaleName: formData.whaleName,
+        whaleNumber: whaleNumber,
+        source: 'current_session',
+        isCurrent: true
+      };
+    }
+
+    // Priority 1: Database whale fields
+    if (image.whale_name && image.whale_name.trim() !== "") {
+      let whaleNumber = "1";
+      if (image.whale_id) {
+        const numberMatch = image.whale_id.match(/(\d+)$/);
+        if (numberMatch) {
+          whaleNumber = numberMatch[1];
+        }
+      }
+      
+      return {
+        whaleName: image.whale_name.trim(),
+        whaleNumber: whaleNumber,
+        source: 'database',
+        isCurrent: false
+      };
+    }
+
+    if (image.whale_id && image.whale_id.trim() !== "") {
+      const match = image.whale_id.match(/^([A-Za-z_]+)(\d+)$/);
+      if (match) {
+        return {
+          whaleName: match[1],
+          whaleNumber: match[2],
+          source: 'database',
+          isCurrent: false
+        };
+      }
+      
+      return {
+        whaleName: image.whale_id,
+        whaleNumber: "1",
+        source: 'database',
+        isCurrent: false
+      };
+    }
+
+    // Fallback: filename
+    const filename = image.filename || image.original_filename;
+    if (!filename) {
+      return { whaleName: "Unknown", whaleNumber: "1", source: 'fallback', isCurrent: false };
+    }
+
+    const nameWithoutExt = filename.replace(/\.[^/.]+$/, "");
+    const patterns = [
+      /^([A-Za-z_]+)(\d+)$/,
+      /^([A-Za-z_\s]+?)[\s_-]*(\d+)$/,
+    ];
+
+    for (const pattern of patterns) {
+      const match = nameWithoutExt.match(pattern);
+      if (match) {
+        return {
+          whaleName: match[1].trim().replace(/[_\s]+$/, ''),
+          whaleNumber: match[2],
+          source: 'filename',
+          isCurrent: false
+        };
+      }
+    }
+
+    return {
+      whaleName: nameWithoutExt,
+      whaleNumber: "1",
+      source: 'filename',
+      isCurrent: false
+    };
   };
 
   const loadMeasurementsForWhale = async (whaleId) => {
@@ -138,13 +242,15 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       const data = await response.json();
       const imagesToUse = data.images || [];
       
-      const whaleImages = imagesToUse.filter(img => 
-        img.whale_id === whaleId || 
-        (img.whale_name && img.whale_name === whaleId.replace(/\d+$/, ''))
-      );
+      // FIXED: Find images by whale NAME instead of exact whale_id match
+      const whaleName = whaleId.replace(/\d+$/, ''); // Extract name part (e.g., "Moby2" -> "Moby")
+      const whaleImages = imagesToUse.filter(img => {
+        const imgWhaleInfo = extractWhaleInfo(img);
+        return imgWhaleInfo.whaleName === whaleName;
+      });
       
       if (whaleImages.length === 0) {
-        console.log(`No images found for whale ${whaleId}`);
+        console.log(`No images found for whale ${whaleId} (name: ${whaleName})`);
         setAvailableMeasurements([]);
         setSelectedMeasurements([]);
         return;
@@ -179,7 +285,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
         }
       }
       
-      console.log(`Found ${allMeasurements.length} measurements for whale ${whaleId}`);
+      console.log(`Found ${allMeasurements.length} measurements for whale ${whaleId} (${whaleImages.length} images)`);
       
       // Sort measurements by date for time-ordered analyses
       allMeasurements.sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
@@ -593,7 +699,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
             </label>
           </div>
 
-          {/* NEW: Analysis Type Information Card */}
+          {/* Analysis Type Information Card */}
           <div className="analysis-info-card" style={{
             border: '2px solid #e0e0e0',
             borderRadius: '8px',
@@ -751,15 +857,15 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
               <div className="whale-selection">
                 <h4>Select Whale:</h4>
                 <div className="whale-options">
-                  {Object.keys(whaleGroups).map(whaleId => {
-                    const whale = whaleGroups[whaleId];
+                  {Object.keys(whaleGroups).map(whaleName => {
+                    const whale = whaleGroups[whaleName];
                     return (
                       <button
-                        key={whaleId}
-                        className={`whale-option ${selectedWhaleId === whaleId ? 'selected' : ''}`}
+                        key={whaleName}
+                        className={`whale-option ${selectedWhaleId === whale.whale_id ? 'selected' : ''}`}
                         onClick={() => {
-                          setSelectedWhaleId(whaleId);
-                          loadMeasurementsForWhale(whaleId);
+                          setSelectedWhaleId(whale.whale_id);
+                          loadMeasurementsForWhale(whale.whale_id);
                         }}
                       >
                         🐋 {whale.display_name || whale.whale_id} ({whale.total_measurements} measurements)
@@ -771,7 +877,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
 
               {selectedWhaleId && (
                 <div className="measurement-selection">
-                  <h4>Select Measurements for {whaleGroups[selectedWhaleId]?.display_name || whaleGroups[selectedWhaleId]?.whale_id}:</h4>
+                  <h4>Select Measurements for {whaleGroups[Object.keys(whaleGroups).find(name => whaleGroups[name].whale_id === selectedWhaleId)]?.display_name || selectedWhaleId}:</h4>
                   
                   {loadingMeasurements ? (
                     <p>Loading measurements...</p>
