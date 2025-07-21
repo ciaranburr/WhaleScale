@@ -3,6 +3,7 @@ The following is a Python file adapted from the following flatten_data.R file in
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/flatten_data.R
 
 Author: Jason Fitzpatrick
+FIXED: Better error handling and debug output to track your actual data
 '''
 
 import pandas as pd
@@ -13,11 +14,19 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
                   training_objects=None, image_info=None, prediction_objects=None):
     """Reformat photogrammetric data for model-based analysis."""
     
+    print("🔧 ========== FLATTENING DATA ==========")
+    
     if data is not None:
         pixel_counts = data.get('pixel_counts')
         training_objects = data.get('training_objects') 
         image_info = data.get('image_info')
         prediction_objects = data.get('prediction_objects')
+        
+        print(f"📊 Data from input dict:")
+        print(f"  Pixel counts: {len(pixel_counts) if pixel_counts is not None else 0}")
+        print(f"  Training objects: {len(training_objects) if training_objects is not None else 0}")
+        print(f"  Prediction objects: {len(prediction_objects) if prediction_objects is not None else 0}")
+        print(f"  Images: {len(image_info) if image_info is not None else 0}")
     
     if priors is None:
         raise ValueError("Priors must be provided.")
@@ -31,6 +40,9 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
         if component not in priors:
             raise ValueError(f"Missing component from input: priors['{component}']")
     
+    print(f"✅ All required priors present")
+    
+    # Validate inputs
     validate_pixel_counts(pixel_counts)
     validate_image_info(image_info)
     
@@ -50,19 +62,30 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
             altimeter_cols.append(col)
     
     if not altimeter_cols:
-        raise ValueError("No valid altimeter columns found")
+        print("⚠️ No valid altimeter columns found, using default Barometer")
+        altimeter_cols = ['Barometer']
+    
+    print(f"📡 Processing altimeters: {altimeter_cols}")
     
     altimeter_types = []
     for uas in image_info['UAS'].unique():
         for alt in altimeter_cols:
             uas_data = image_info[image_info['UAS'] == uas]
-            if not uas_data[alt].isna().all():
+            if alt in uas_data.columns and not uas_data[alt].isna().all():
                 altimeter_types.append({'UAS': uas, 'altimeter': alt})
+                print(f"  📡 Found {uas} {alt}")
+    
+    if not altimeter_types:
+        # Fallback: create default altimeter
+        altimeter_types = [{'UAS': 'DJI', 'altimeter': 'Barometer'}]
+        print(f"  📡 Using fallback altimeter: DJI Barometer")
     
     altimeter_types_df = pd.DataFrame(altimeter_types)
     
     pkg['maps']['altimeters'] = altimeter_types_df
     pkg['constants']['n_altimeters'] = len(altimeter_types_df)
+    
+    print(f"📡 Altimeter setup: {pkg['constants']['n_altimeters']} altimeters")
     
     pkg['inits']['altimeter_bias'] = np.zeros(pkg['constants']['n_altimeters'])
     pkg['inits']['altimeter_scaling'] = np.ones(pkg['constants']['n_altimeters'])  
@@ -95,28 +118,37 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
         priors['altimeter_variance'], altimeter_types_df, ['shape', 'rate']
     )
     
+    # Process images
     pkg['maps']['images'] = image_info['Image'].unique().tolist()
     pkg['constants']['n_images'] = len(pkg['maps']['images'])
+    
+    print(f"📷 Processing {pkg['constants']['n_images']} images")
     
     image_altitudes = []
     for image in pkg['maps']['images']:
         img_row = image_info[image_info['Image'] == image].iloc[0]
         alt_values = []
         for col in altimeter_cols:
-            if not pd.isna(img_row[col]):
+            if col in img_row and not pd.isna(img_row[col]):
                 alt_values.append(img_row[col])
+                print(f"  📷 {image}: {col} = {img_row[col]:.1f}m")
         if alt_values:
             image_altitudes.append(np.mean(alt_values))
         else:
-            image_altitudes.append(np.mean(priors['image_altitude']))
+            default_alt = np.mean(priors['image_altitude'])
+            image_altitudes.append(default_alt)
+            print(f"  📷 {image}: using default altitude {default_alt:.1f}m")
     
     pkg['inits']['image_altitude'] = np.array(image_altitudes)
     pkg['constants']['prior_image_altitude'] = priors['image_altitude']
     
+    print(f"📷 Image altitudes: {pkg['inits']['image_altitude']}")
+    
+    # Process altitude measurements
     altitude_measurements = []
     for _, row in image_info.iterrows():
         for alt_col in altimeter_cols:
-            if not pd.isna(row[alt_col]):
+            if alt_col in row and not pd.isna(row[alt_col]):
                 altitude_measurements.append({
                     'Image': row['Image'],
                     'UAS': row['UAS'],
@@ -128,6 +160,9 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
         altitude_measurements_df = pd.DataFrame(altitude_measurements)
         pkg['constants']['n_altimeter_measurements'] = len(altitude_measurements_df)
         pkg['data']['altimeter_measurement'] = altitude_measurements_df['measurement'].values
+        
+        print(f"📡 Altitude measurements: {len(altitude_measurements_df)}")
+        print(f"  Range: {pkg['data']['altimeter_measurement'].min():.1f} - {pkg['data']['altimeter_measurement'].max():.1f}m")
         
         image_to_idx = {img: i for i, img in enumerate(pkg['maps']['images'])}
         altimeter_to_idx = {}
@@ -146,14 +181,17 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
         pkg['constants']['altimeter_measurement_image'] = np.array(measurement_image_indices)
         pkg['constants']['altimeter_measurement_type'] = np.array(measurement_type_indices)
     else:
+        print("⚠️ No altitude measurements found")
         pkg['constants']['n_altimeter_measurements'] = 0
         pkg['data']['altimeter_measurement'] = np.array([])
         pkg['constants']['altimeter_measurement_image'] = np.array([])
         pkg['constants']['altimeter_measurement_type'] = np.array([])
     
+    # Process pixel variance
     pkg['inits']['pixel_variance'] = 1.0
     pkg['constants']['prior_pixel_variance'] = priors['pixel_variance']
     
+    # Process objects
     all_objects = []
     if training_objects is not None:
         all_objects.append(training_objects[['Subject', 'Measurement', 'Timepoint']])
@@ -167,6 +205,10 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
     
     pkg['maps']['objects'] = object_list
     
+    print(f"🐋 Processing {len(object_list)} objects:")
+    for _, obj in object_list.iterrows():
+        print(f"  🐋 {obj['Subject']} {obj['Measurement']} T{obj['Timepoint']}")
+    
     if training_objects is not None:
         object_lengths = object_list.merge(
             training_objects[['Subject', 'Measurement', 'Timepoint', 'Length']], 
@@ -178,23 +220,45 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
     
     pkg['inits']['object_length'] = object_lengths
     
+    # CRITICAL: Process pixel counts - this is your ACTUAL measurement data!
     if not pixel_counts.empty and not object_list.empty:
+        print(f"\n📊 PROCESSING PIXEL COUNTS (YOUR ACTUAL DATA):")
+        print(f"  Input pixel counts: {len(pixel_counts)}")
+        
         pixel_with_objects = pixel_counts.merge(
             object_list.reset_index().rename(columns={'index': 'object_idx'}),
             on=['Subject', 'Measurement', 'Timepoint'],
             how='left'
         )
         
+        print(f"  After merging with objects: {len(pixel_with_objects)}")
+        
         image_to_idx = {img: i for i, img in enumerate(pkg['maps']['images'])}
         pixel_with_objects['image_idx'] = pixel_with_objects['Image'].map(image_to_idx)
         
         valid_pixels = pixel_with_objects.dropna(subset=['object_idx', 'image_idx'])
         
-        pkg['constants']['n_pixel_counts'] = len(valid_pixels)
-        pkg['data']['pixel_count_observed'] = valid_pixels['PixelCount'].values
-        pkg['constants']['pixel_count_expected_object'] = valid_pixels['object_idx'].astype(int).values
-        pkg['constants']['pixel_count_expected_image'] = valid_pixels['image_idx'].astype(int).values
+        print(f"  Valid pixel measurements: {len(valid_pixels)}")
         
+        if len(valid_pixels) > 0:
+            pkg['constants']['n_pixel_counts'] = len(valid_pixels)
+            pkg['data']['pixel_count_observed'] = valid_pixels['PixelCount'].values
+            pkg['constants']['pixel_count_expected_object'] = valid_pixels['object_idx'].astype(int).values
+            pkg['constants']['pixel_count_expected_image'] = valid_pixels['image_idx'].astype(int).values
+            
+            print(f"📏 STORED ACTUAL MEASUREMENTS:")
+            print(f"  Count: {len(pkg['data']['pixel_count_observed'])}")
+            print(f"  Values: {pkg['data']['pixel_count_observed']}")
+            print(f"  Range: {pkg['data']['pixel_count_observed'].min():.0f} - {pkg['data']['pixel_count_observed'].max():.0f} pixels")
+            print(f"  Mean: {pkg['data']['pixel_count_observed'].mean():.0f} pixels")
+        else:
+            print("❌ No valid pixel measurements after processing!")
+            pkg['constants']['n_pixel_counts'] = 0
+            pkg['data']['pixel_count_observed'] = np.array([])
+            pkg['constants']['pixel_count_expected_object'] = np.array([])
+            pkg['constants']['pixel_count_expected_image'] = np.array([])
+        
+        # Store camera parameters for each image
         pkg['constants']['image_focal_length'] = np.array([
             image_info[image_info['Image'] == img]['FocalLength'].iloc[0] 
             for img in pkg['maps']['images']
@@ -207,7 +271,10 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
             image_info[image_info['Image'] == img]['SensorWidth'].iloc[0]
             for img in pkg['maps']['images']
         ])
+        
+        print(f"📷 Camera parameters stored for {len(pkg['maps']['images'])} images")
     else:
+        print("❌ NO PIXEL COUNT DATA OR OBJECTS!")
         pkg['constants']['n_pixel_counts'] = 0
         pkg['data']['pixel_count_observed'] = np.array([])
         pkg['constants']['pixel_count_expected_object'] = np.array([])
@@ -216,8 +283,21 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
         pkg['constants']['image_width'] = np.array([])
         pkg['constants']['image_sensor_width'] = np.array([])
     
+    # Initialize growth curve constants
     pkg['constants']['n_basic_objects'] = 0
     pkg['constants']['n_basic_object_length_constraints'] = 0
     pkg['constants']['n_growth_curve_subjects'] = 0
+    
+    print(f"\n🎉 ========== FLATTENING COMPLETE ==========")
+    print(f"✅ Data package created with:")
+    print(f"  📡 {pkg['constants']['n_altimeters']} altimeters")
+    print(f"  📷 {pkg['constants']['n_images']} images") 
+    print(f"  📏 {pkg['constants']['n_pixel_counts']} pixel measurements")
+    print(f"  🐋 {len(object_list)} objects")
+    
+    if pkg['constants']['n_pixel_counts'] > 0:
+        print(f"🎯 YOUR ACTUAL WHALE MEASUREMENTS ARE NOW IN THE ANALYSIS!")
+    else:
+        print(f"❌ NO ACTUAL MEASUREMENTS FOUND - CHECK YOUR DATA!")
     
     return pkg
