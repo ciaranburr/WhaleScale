@@ -330,161 +330,173 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
   };
 
   const runAnalysis = async () => {
-      if (!selectedWhaleId) {
-        setError('Please select a whale first');
-        return;
+    if (!selectedWhaleId) {
+      setError('Please select a whale first');
+      return;
+    }
+
+    if (selectedMeasurements.length === 0) {
+      setError('Please select at least one measurement');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const observations = prepareObservationData();
+      
+      // DEBUG: Extract pixel dimension from the first selected measurement
+      const firstMeasurement = availableMeasurements.find(m => selectedMeasurements.includes(m.id));
+      console.log('🔍 DEBUGGING PIXEL DIMENSION EXTRACTION:');
+      console.log('firstMeasurement:', firstMeasurement);
+
+      const firstMetadata = firstMeasurement?.metadata || firstMeasurement?.measurement_metadata || {};
+      console.log('firstMetadata (raw):', firstMetadata);
+
+      const parsedFirstMetadata = typeof firstMetadata === 'string' ? JSON.parse(firstMetadata) : firstMetadata;
+      console.log('parsedFirstMetadata (parsed):', parsedFirstMetadata);
+      console.log('parsedFirstMetadata.pixel_dimension:', parsedFirstMetadata.pixel_dimension);
+
+      // Force use the stored pixel dimension to test
+      const pixelDimension = 0.0026211757797421596; // TEMPORARILY HARDCODED
+      console.log('🎯 FORCED pixel dimension:', pixelDimension);
+      
+      console.log('Prepared observations:', observations);
+      console.log('Using pixel dimension:', pixelDimension);
+
+      const parsePayload = {
+        observations: observations,
+        subject_col: 'Subject',
+        meas_col: ['TL'],// Primary measurement column
+        image_col: 'Image',
+        barometer_col: 'Barometer',
+        laser_col: 'Laser',
+        flen_col: 'FocalLength',
+        iwidth_col: 'ImageWidth',
+        swidth_col: 'SensorWidth',
+        uas_col: 'UAS',
+        timepoint_col: 'Timepoint'
+      };
+
+      console.log('Sending parse request:', parsePayload);
+
+      const parseResponse = await fetch('/api/xcertainty/parse_observations/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken') || '',
+        },
+        credentials: 'include',
+        body: JSON.stringify(parsePayload)
+      });
+
+      if (!parseResponse.ok) {
+        const parseError = await parseResponse.json();
+        throw new Error(`Parse error: ${parseError.error || 'Failed to parse observations'}`);
       }
 
-      if (selectedMeasurements.length === 0) {
-        setError('Please select at least one measurement');
-        return;
-      }
-
-      setLoading(true);
-      setError('');
-
+      const responseText = await parseResponse.text();
+      console.log('Raw response text:', responseText);
+      
+      const cleanedResponseText = responseText.replace(/:\s*NaN/g, ': null');
+      console.log('Cleaned response text:', cleanedResponseText);
+      
+      let parsedData;
       try {
-        const observations = prepareObservationData();
-        
-        const firstMeasurement = availableMeasurements.find(m => selectedMeasurements.includes(m.id));
-        const firstMetadata = firstMeasurement?.metadata || firstMeasurement?.measurement_metadata || {};
-        const parsedFirstMetadata = typeof firstMetadata === 'string' ? JSON.parse(firstMetadata) : firstMetadata;
-        const pixelDimension = Number(parsedFirstMetadata.pixel_dimension || calculatePixelDimension());        
-        console.log('Prepared observations:', observations);
-        console.log('Using pixel dimension:', pixelDimension);
-
-        const parsePayload = {
-          observations: observations,
-          subject_col: 'Subject',
-          meas_col: ['TL'],// Primary measurement column
-          image_col: 'Image',
-          barometer_col: 'Barometer',
-          laser_col: 'Laser',
-          flen_col: 'FocalLength',
-          iwidth_col: 'ImageWidth',
-          swidth_col: 'SensorWidth',
-          uas_col: 'UAS',
-          timepoint_col: 'Timepoint'
-        };
-
-        console.log('Sending parse request:', parsePayload);
-
-        const parseResponse = await fetch('/api/xcertainty/parse_observations/', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken') || '',
-          },
-          credentials: 'include',
-          body: JSON.stringify(parsePayload)
-        });
-
-        if (!parseResponse.ok) {
-          const parseError = await parseResponse.json();
-          throw new Error(`Parse error: ${parseError.error || 'Failed to parse observations'}`);
-        }
-
-        const responseText = await parseResponse.text();
-        console.log('Raw response text:', responseText);
-        
-        const cleanedResponseText = responseText.replace(/:\s*NaN/g, ': null');
-        console.log('Cleaned response text:', cleanedResponseText);
-        
-        let parsedData;
-        try {
-          parsedData = JSON.parse(cleanedResponseText);
-        } catch (jsonError) {
-          console.error('JSON parse error:', jsonError);
-          console.error('Problematic response:', responseText.substring(0, 500));
-          throw new Error('Invalid JSON response from server');
-        }
-        
-        console.log('Parsed data:', parsedData);
-
-        const priors = {
-          altimeter_bias: {
-            'Barometer': { mean: 0.0, sd: 1.0 },
-            'Laser': { mean: 0.0, sd: 1.0 }
-          },
-          altimeter_scaling: {
-            'Barometer': { mean: 1.0, sd: 0.1 },
-            'Laser': { mean: 1.0, sd: 0.1 }
-          },
-          altimeter_variance: {
-            'Barometer': { shape: 2.0, rate: 1.0 },
-            'Laser': { shape: 2.0, rate: 1.0 }
-          },
-          image_altitude: [10.0, 100.0],
-          pixel_variance: [2.0, 1.0],
-          object_lengths: observations.map(() => [1907, 9536])
-        };
-
-        const analysisPayload = {
-          parsed_data: parsedData,
-          priors: priors,
-          pixel_dimension: pixelDimension, 
-          include_samples: showSamples,
-          ...parameters
-        };
-
-        if (analysisType === 'growth_curve') {
-          analysisPayload.subject_info = [{
-            Subject: selectedWhaleId,
-            Year: new Date().getFullYear(),
-            Group: 'default',
-            ObservedAge: 1,
-            AgeType: 'estimated'
-          }];
-        }
-
-        console.log('Sending analysis request:', analysisPayload);
-
-        const analysisResponse = await fetch(`/api/xcertainty/${analysisType}/`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken') || '',
-          },
-          credentials: 'include',
-          body: JSON.stringify(analysisPayload)
-        });
-
-        if (analysisResponse.ok) {
-          const analysisResponseText = await analysisResponse.text();
-          const cleanedAnalysisText = analysisResponseText.replace(/:\s*NaN/g, ': null');
-          
-          let result;
-          try {
-            result = JSON.parse(cleanedAnalysisText);
-          } catch (jsonError) {
-            console.error('Analysis JSON parse error:', jsonError);
-            throw new Error('Invalid JSON response from analysis endpoint');
-          }
-          
-          console.log('Analysis result:', result);
-          setResults(result);
-          fetchExistingAnalyses();
-          setError(''); 
-        } else {
-          const errorResponseText = await analysisResponse.text();
-          const cleanedErrorText = errorResponseText.replace(/:\s*NaN/g, ': null');
-          
-          let errorData;
-          try {
-            errorData = JSON.parse(cleanedErrorText);
-          } catch (jsonError) {
-            throw new Error(`Analysis failed with status ${analysisResponse.status}`);
-          }
-          
-          throw new Error(errorData.error || 'Analysis failed');
-        }
-      } catch (err) {
-        console.error('Analysis error:', err);
-        setError('Failed to run analysis: ' + err.message);
-      } finally {
-        setLoading(false);
+        parsedData = JSON.parse(cleanedResponseText);
+      } catch (jsonError) {
+        console.error('JSON parse error:', jsonError);
+        console.error('Problematic response:', responseText.substring(0, 500));
+        throw new Error('Invalid JSON response from server');
       }
-    };
+      
+      console.log('Parsed data:', parsedData);
+
+      const priors = {
+        altimeter_bias: {
+          'Barometer': { mean: 0.0, sd: 1.0 },
+          'Laser': { mean: 0.0, sd: 1.0 }
+        },
+        altimeter_scaling: {
+          'Barometer': { mean: 1.0, sd: 0.1 },
+          'Laser': { mean: 1.0, sd: 0.1 }
+        },
+        altimeter_variance: {
+          'Barometer': { shape: 2.0, rate: 1.0 },
+          'Laser': { shape: 2.0, rate: 1.0 }
+        },
+        image_altitude: [10.0, 100.0],
+        pixel_variance: [2.0, 1.0],
+        object_lengths: observations.map(() => [1907, 9536])
+      };
+
+      const analysisPayload = {
+        parsed_data: parsedData,
+        priors: priors,
+        pixel_dimension: pixelDimension, 
+        include_samples: showSamples,
+        ...parameters
+      };
+
+      if (analysisType === 'growth_curve') {
+        analysisPayload.subject_info = [{
+          Subject: selectedWhaleId,
+          Year: new Date().getFullYear(),
+          Group: 'default',
+          ObservedAge: 1,
+          AgeType: 'estimated'
+        }];
+      }
+
+      console.log('Sending analysis request:', analysisPayload);
+
+      const analysisResponse = await fetch(`/api/xcertainty/${analysisType}/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken') || '',
+        },
+        credentials: 'include',
+        body: JSON.stringify(analysisPayload)
+      });
+
+      if (analysisResponse.ok) {
+        const analysisResponseText = await analysisResponse.text();
+        const cleanedAnalysisText = analysisResponseText.replace(/:\s*NaN/g, ': null');
+        
+        let result;
+        try {
+          result = JSON.parse(cleanedAnalysisText);
+        } catch (jsonError) {
+          console.error('Analysis JSON parse error:', jsonError);
+          throw new Error('Invalid JSON response from analysis endpoint');
+        }
+        
+        console.log('Analysis result:', result);
+        setResults(result);
+        fetchExistingAnalyses();
+        setError(''); 
+      } else {
+        const errorResponseText = await analysisResponse.text();
+        const cleanedErrorText = errorResponseText.replace(/:\s*NaN/g, ': null');
+        
+        let errorData;
+        try {
+          errorData = JSON.parse(cleanedErrorText);
+        } catch (jsonError) {
+          throw new Error(`Analysis failed with status ${analysisResponse.status}`);
+        }
+        
+        throw new Error(errorData.error || 'Analysis failed');
+      }
+    } catch (err) {
+      console.error('Analysis error:', err);
+      setError('Failed to run analysis: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const calculatePixelDimension = () => {
     if (!formData) return 0.005; 
