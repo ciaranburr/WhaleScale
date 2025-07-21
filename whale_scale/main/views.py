@@ -1772,16 +1772,28 @@ class Xcertainty(View):
         
         for section_name, section_data in result.items():
             if section_name == 'summaries':
+                # Always keep summaries as-is
                 clean_result[section_name] = section_data
+                
+            elif section_name == 'pixel_error':
+                # Special handling for pixel_error - only keep summary
+                if isinstance(section_data, dict) and 'summary' in section_data:
+                    clean_result[section_name] = {'summary': section_data['summary']}
+                else:
+                    clean_result[section_name] = section_data
+                    
             elif isinstance(section_data, dict):
+                # Handle other sections (altimeters, images, objects)
                 clean_result[section_name] = {}
                 for key, value in section_data.items():
                     if isinstance(value, dict):
+                        # For nested objects, only keep meta and summary
                         filtered_value = {}
                         if 'meta' in value:
                             filtered_value['meta'] = value['meta']
                         if 'summary' in value:
                             filtered_value['summary'] = value['summary']
+                        # Explicitly skip 'samples'
                         clean_result[section_name][key] = filtered_value
                     else:
                         clean_result[section_name][key] = value
