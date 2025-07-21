@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';
+import XcertaintyResultsDisplay from './XcertaintyResultsDisplay';
 
 const XcertaintyTab = ({ currentWhaleId, formData }) => {
   const [analysisType, setAnalysisType] = useState('independent_length');
@@ -710,32 +711,13 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
 
         {/* Results display */}
         {results && (
-          <div className="xcertainty-results">
-            <h3>🔬 Analysis Results</h3>
-            
-            <div className="results-summary">
-              <h4>Summary</h4>
-              <p><strong>Analysis Type:</strong> {analysisType}</p>
-              <p><strong>Whale ID:</strong> {selectedWhaleId}</p>
-              <p><strong>Number of Measurements:</strong> {selectedMeasurements.length}</p>
-              
-              {/* Display basic results structure */}
-              <div className="results-content">
-                <pre style={{background: '#f5f5f5', padding: '10px', borderRadius: '4px', fontSize: '12px', overflow: 'auto', maxHeight: '400px'}}>
-                  {JSON.stringify(results, null, 2)}
-                </pre>
-              </div>
-            </div>
-
-            <div className="download-results">
-              <button 
-                onClick={() => downloadResults(results)}
-                className="download-btn"
-              >
-                📥 Download Results
-              </button>
-            </div>
-          </div>
+          <XcertaintyResultsDisplay 
+            results={results}
+            analysisType={analysisType}
+            selectedWhaleId={selectedWhaleId}
+            selectedMeasurements={selectedMeasurements}
+            onDownload={downloadResults}
+          />
         )}
 
         {/* Measurement Selector Modal */}
