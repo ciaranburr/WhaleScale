@@ -1753,11 +1753,11 @@ class Xcertainty(View):
             
             include_samples = data.get('include_samples', False)
             
-            if not include_samples:
+            if include_samples:  # ← Fixed: only include samples if explicitly requested
+                json_result = self.convert_results_to_json(result)
+            else:
                 clean_result = self.remove_samples_from_result(result)
                 json_result = self.convert_results_to_json(clean_result)
-            else:
-                json_result = self.convert_results_to_json(result)
             
             return JsonResponse(json_result, safe=False)
             
