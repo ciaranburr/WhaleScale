@@ -346,8 +346,10 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       try {
         const observations = prepareObservationData();
         
-        const pixelDimension = Number(parsedMetadata.pixel_dimension || calculatePixelDimension());
-        
+        const firstMeasurement = availableMeasurements.find(m => selectedMeasurements.includes(m.id));
+        const firstMetadata = firstMeasurement?.metadata || firstMeasurement?.measurement_metadata || {};
+        const parsedFirstMetadata = typeof firstMetadata === 'string' ? JSON.parse(firstMetadata) : firstMetadata;
+        const pixelDimension = Number(parsedFirstMetadata.pixel_dimension || calculatePixelDimension());        
         console.log('Prepared observations:', observations);
         console.log('Using pixel dimension:', pixelDimension);
 
