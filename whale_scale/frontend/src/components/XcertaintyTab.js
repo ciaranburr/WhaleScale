@@ -93,36 +93,10 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
     }
   };
 
-  // FIXED: Group by full whale ID to show separate entries for each whale
-  const groupImagesByWhale = (images) => {
-    const groups = {};
-    
-    if (!Array.isArray(images)) return;
-    
-    images.forEach(image => {
-      // Extract whale info using the same logic as SavedData
-      const whaleInfo = extractWhaleInfo(image);
-      const whaleId = `${whaleInfo.whaleName}${whaleInfo.whaleNumber}`; // Full whale ID as key (Moby1, Moby2, etc.)
-      
-      if (!groups[whaleId]) {
-        groups[whaleId] = {
-          whale_name: whaleInfo.whaleName,
-          whale_id: whaleId,
-          display_name: whaleId,
-          images: [],
-          total_measurements: 0
-        };
-      }
-      
-      groups[whaleId].images.push(image);
-      groups[whaleId].total_measurements += image.measurement_count || 0;
-    });
-    
-    setWhaleGroups(groups);
-  };
-
-  // FIXED: Add the same extractWhaleInfo function from SavedData
+  // Extract whale info with database priority like SavedData
   const extractWhaleInfo = (image) => {
+    console.log('XcertaintyTab - Extracting whale info for image:', image.id, image.filename);
+    
     // Check if this is the exact current session image
     const isExactCurrentSessionImage = currentWhaleId && formData?.whaleName && 
       (image.whale_id === currentWhaleId || 
@@ -130,6 +104,12 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
 
     if (isExactCurrentSessionImage && currentWhaleId && formData?.whaleName) {
       const whaleNumber = currentWhaleId.replace(formData.whaleName, '') || "1";
+      
+      console.log('XcertaintyTab - Using current session data:', { 
+        whaleName: formData.whaleName, 
+        whaleNumber, 
+        currentWhaleId 
+      });
       
       return {
         whaleName: formData.whaleName,
@@ -139,13 +119,16 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       };
     }
 
-    // Priority 1: Database whale fields
+    // PRIORITY 1: Database whale fields FIRST (most authoritative)
     if (image.whale_name && image.whale_name.trim() !== "") {
+      console.log('XcertaintyTab - Using database whale_name:', image.whale_name, 'whale_id:', image.whale_id);
+      
       let whaleNumber = "1";
       if (image.whale_id) {
-        const numberMatch = image.whale_id.match(/(\d+)$/);
-        if (numberMatch) {
-          whaleNumber = numberMatch[1];
+        // Extract number from whale_id (e.g., "moby1" -> "1", "moby2" -> "2")
+        const match = image.whale_id.match(new RegExp(`^${image.whale_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`));
+        if (match && match[1]) {
+          whaleNumber = match[1];
         }
       }
       
@@ -158,6 +141,8 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
     }
 
     if (image.whale_id && image.whale_id.trim() !== "") {
+      console.log('XcertaintyTab - Using database whale_id only:', image.whale_id);
+      // Try to extract name and number from whale_id
       const match = image.whale_id.match(/^([A-Za-z_]+)(\d+)$/);
       if (match) {
         return {
@@ -176,16 +161,20 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       };
     }
 
-    // Fallback: filename
+    // PRIORITY 2: Fallback to filename (this was causing the issue)
     const filename = image.filename || image.original_filename;
+    console.log('XcertaintyTab - Using filename fallback:', filename);
     if (!filename) {
       return { whaleName: "Unknown", whaleNumber: "1", source: 'fallback', isCurrent: false };
     }
 
+    // Remove file extension
     const nameWithoutExt = filename.replace(/\.[^/.]+$/, "");
+    
+    // Try to match whale name and number patterns
     const patterns = [
-      /^([A-Za-z_]+)(\d+)$/,
-      /^([A-Za-z_\s]+?)[\s_-]*(\d+)$/,
+      /^([A-Za-z_]+)(\d+)$/, // Simple pattern: letters + number
+      /^([A-Za-z_\s]+?)[\s_-]*(\d+)$/, // Letters with separators + number
     ];
 
     for (const pattern of patterns) {
@@ -200,12 +189,41 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       }
     }
 
+    // Fallback: treat entire name as whale name
     return {
       whaleName: nameWithoutExt,
       whaleNumber: "1",
       source: 'filename',
       isCurrent: false
     };
+  };
+
+  // Group by full whale ID to show separate entries for each whale
+  const groupImagesByWhale = (images) => {
+    const groups = {};
+    
+    if (!Array.isArray(images)) return;
+    
+    images.forEach(image => {
+      // Extract whale info using the same logic as SavedData
+      const whaleInfo = extractWhaleInfo(image);
+      const whaleId = `${whaleInfo.whaleName}${whaleInfo.whaleNumber}`; // Full whale ID as key (moby1, moby2, etc.)
+      
+      if (!groups[whaleId]) {
+        groups[whaleId] = {
+          whale_name: whaleInfo.whaleName,
+          whale_id: whaleId,
+          display_name: whaleId,
+          images: [],
+          total_measurements: 0
+        };
+      }
+      
+      groups[whaleId].images.push(image);
+      groups[whaleId].total_measurements += image.measurement_count || 0;
+    });
+    
+    setWhaleGroups(groups);
   };
 
   const loadMeasurementsForWhale = async (whaleId) => {
