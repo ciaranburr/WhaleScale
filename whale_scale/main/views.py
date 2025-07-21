@@ -1705,214 +1705,91 @@ class Xcertainty(View):
     
     def run_sampler(self, request, sampler_type):
         """Run the specified MCMC sampler on parsed data."""
-        print("🔥 RUN_SAMPLER CALLED!")
-        print(f"🔥 sampler_type: {sampler_type}")
+        logger = logging.getLogger(__name__)
+        
         try:
             data = json.loads(request.body)
             parsed_data = data.get("parsed_data", {})
-
-            print("🔥 parsed_data keys:", list(parsed_data.keys()))
-            print("🔥 pixel_counts type:", type(parsed_data.get('pixel_counts')))
-            print("🔥 pixel_counts data:", parsed_data.get('pixel_counts'))
-
             priors = data.get("priors", {})
             
-            # Convert dict data back to DataFrames - EXPLICIT VERSION WITH ERROR HANDLING
+            logger.info(f"Running {sampler_type} sampler")
+            
             xcertainty_data = {}
-
-            # Handle pixel_counts
-            if 'pixel_counts' in parsed_data and parsed_data['pixel_counts'] is not None:
-                if isinstance(parsed_data['pixel_counts'], list) and len(parsed_data['pixel_counts']) > 0:
-                    xcertainty_data['pixel_counts'] = pd.DataFrame(parsed_data['pixel_counts'])
-                    print("🔥 AFTER CONVERSION - pixel_counts type:", type(xcertainty_data['pixel_counts']))
-                    print("🔥 AFTER CONVERSION - pixel_counts shape:", xcertainty_data['pixel_counts'].shape)
-                    print("🔥 AFTER CONVERSION - pixel_counts columns:", list(xcertainty_data['pixel_counts'].columns))
-                    print("🔥 AFTER CONVERSION - pixel_counts head:", xcertainty_data['pixel_counts'].head())
-                else:
-                    xcertainty_data['pixel_counts'] = pd.DataFrame(columns=['Subject', 'Measurement', 'Timepoint', 'Image', 'PixelCount'])
-                    print("🔥 Created empty pixel_counts DataFrame (empty list)")
+            
+            if 'pixel_counts' in parsed_data and parsed_data['pixel_counts']:
+                xcertainty_data['pixel_counts'] = pd.DataFrame(parsed_data['pixel_counts'])
             else:
-                xcertainty_data['pixel_counts'] = pd.DataFrame(columns=['Subject', 'Measurement', 'Timepoint', 'Image', 'PixelCount'])
-                print("🔥 Created empty pixel_counts DataFrame (missing)")
-
-            # Handle training_objects - CRITICAL FIX
-            if ('training_objects' in parsed_data and 
-                parsed_data['training_objects'] is not None and 
-                isinstance(parsed_data['training_objects'], list) and 
-                len(parsed_data['training_objects']) > 0):
-                xcertainty_data['training_objects'] = pd.DataFrame(parsed_data['training_objects'])
-                print("🔥 Created training_objects DataFrame with data")
-            else:
-                xcertainty_data['training_objects'] = pd.DataFrame(columns=['Subject', 'Measurement', 'Timepoint', 'Length'])
-                print("🔥 Created empty training_objects DataFrame")
-
-            # Handle prediction_objects
-            if ('prediction_objects' in parsed_data and 
-                parsed_data['prediction_objects'] is not None and
-                isinstance(parsed_data['prediction_objects'], list) and 
-                len(parsed_data['prediction_objects']) > 0):
+                raise ValueError("No pixel count data available")
+            
+            xcertainty_data['training_objects'] = None
+            
+            if ('prediction_objects' in parsed_data and parsed_data['prediction_objects']):
                 xcertainty_data['prediction_objects'] = pd.DataFrame(parsed_data['prediction_objects'])
             else:
-                xcertainty_data['prediction_objects'] = pd.DataFrame(columns=['Subject', 'Measurement', 'Timepoint'])
-
-            # Handle image_info
-            if ('image_info' in parsed_data and 
-                parsed_data['image_info'] is not None and
-                isinstance(parsed_data['image_info'], list) and 
-                len(parsed_data['image_info']) > 0):
+                xcertainty_data['prediction_objects'] = xcertainty_data['pixel_counts'][
+                    ['Subject', 'Measurement', 'Timepoint']
+                ].drop_duplicates()
+            
+            if ('image_info' in parsed_data and parsed_data['image_info']):
                 xcertainty_data['image_info'] = pd.DataFrame(parsed_data['image_info'])
             else:
-                xcertainty_data['image_info'] = pd.DataFrame(columns=['Image', 'Barometer', 'Laser', 'FocalLength', 'ImageWidth', 'SensorWidth', 'UAS'])
-
-            print("🔥 FINAL CHECK - All xcertainty_data types:")
-            for key, value in xcertainty_data.items():
-                print(f"🔥   {key}: {type(value)}")
-                if hasattr(value, 'shape'):
-                    print(f"🔥     shape: {value.shape}")
-                if hasattr(value, 'empty'):
-                    print(f"🔥     is_empty: {value.empty}")
+                raise ValueError("No image info available")
             
-            # CRITICAL: Validate that we have the minimum required data
-            if xcertainty_data['pixel_counts'].empty:
-                raise ValueError("No pixel count data available. Cannot run analysis without measurements.")
-            
-            # Set default priors if not provided
             if not priors:
                 priors = self.get_default_priors(xcertainty_data)
             
-            print("🔥 About to call independent_length_sampler...")
-            
-            # Import and use your real sampler functions
-            sampler = None
             if sampler_type == "independent_length":
                 from MMI_CODEX.xcertainty.samplers.independent_length_sampler import independent_length_sampler
-                print("🔥 Imported independent_length_sampler successfully")
-                print("🔥 Calling independent_length_sampler with xcertainty_data and priors...")
-                
-                # ADDITIONAL VALIDATION: Check the data structure before passing to sampler
-                print("🔥 Pre-sampler validation:")
-                print(f"   pixel_counts: {type(xcertainty_data['pixel_counts'])}, shape: {xcertainty_data['pixel_counts'].shape}")
-                print(f"   training_objects: {type(xcertainty_data['training_objects'])}, shape: {xcertainty_data['training_objects'].shape}")
-                print(f"   prediction_objects: {type(xcertainty_data['prediction_objects'])}, shape: {xcertainty_data['prediction_objects'].shape}")
-                print(f"   image_info: {type(xcertainty_data['image_info'])}, shape: {xcertainty_data['image_info'].shape}")
-                
                 sampler = independent_length_sampler(data=xcertainty_data, priors=priors)
-                print("🔥 independent_length_sampler returned successfully")
-                
-            elif sampler_type == "nondecreasing_length":
-                from MMI_CODEX.xcertainty.samplers.nondecreasing_length_sampler import nondecreasing_length_sampler
-                sampler = nondecreasing_length_sampler(xcertainty_data, priors)
-            elif sampler_type == "growth_curve":
-                from MMI_CODEX.xcertainty.samplers.growth_curve_sampler import growth_curve_sampler
-                subject_info = pd.DataFrame(data.get("subject_info", [{
-                    'Subject': xcertainty_data.get('prediction_objects', pd.DataFrame()).get('Subject', ['Unknown']).iloc[0] if len(xcertainty_data.get('prediction_objects', pd.DataFrame())) > 0 else 'Unknown',
-                    'Year': 2024,
-                    'Group': 'default',
-                    'ObservedAge': 1,
-                    'AgeType': 'estimated'
-                }]))
-                sampler = growth_curve_sampler(xcertainty_data, priors, subject_info)
-            elif sampler_type == "calibration":
-                from MMI_CODEX.xcertainty.samplers.calibration_sampler import calibration_sampler
-                sampler = calibration_sampler(xcertainty_data, priors)
             else:
-                return JsonResponse({"error": "Invalid sampler type"}, status=400)
+                return JsonResponse({"error": "Only independent_length sampler is currently working"}, status=400)
             
-            print("🔥 About to run the sampler...")
-            
-            # Run the sampler
             result = sampler(
                 niter=data.get("niter", 1000), 
                 thin=data.get("thin", 1), 
                 summary_burn=data.get("summary_burn", 0.5),
                 verbose=data.get("verbose", True)
             )
-
-            print("🔥 Sampler completed successfully!")
-
-            # Check if samples should be included
+            
             include_samples = data.get('include_samples', False)
-            print(f"🔥 include_samples: {include_samples}")
-
-            # If samples not requested, strip them out to make response much smaller
+            
             if not include_samples:
-                print("🔥 Filtering out sample arrays for smaller response")
-                clean_result = {}
-                
-                # Always include summaries if they exist
-                if 'summaries' in result:
-                    clean_result['summaries'] = result['summaries']
-                
-                # Process each major section
-                for section_name in ['altimeters', 'images', 'pixel_error', 'objects']:
-                    if section_name in result and result[section_name] is not None:
-                        print(f"🔥 Processing section: {section_name}")
-                        clean_result[section_name] = {}
-                        
-                        # Handle the section data
-                        section_data = result[section_name]
-                        if isinstance(section_data, dict):
-                            for key, value in section_data.items():
-                                print(f"🔥 Processing {section_name}.{key}, type: {type(value)}")
-                                
-                                # CRITICAL FIX: Handle different value types properly
-                                if isinstance(value, dict):
-                                    # For dictionary values, keep meta and summary, skip samples
-                                    filtered_value = {}
-                                    if 'meta' in value:
-                                        filtered_value['meta'] = value['meta']
-                                    if 'summary' in value:
-                                        filtered_value['summary'] = value['summary']
-                                    # Explicitly skip 'samples' key
-                                    clean_result[section_name][key] = filtered_value
-                                    
-                                elif hasattr(value, 'tolist'):
-                                    # Handle numpy arrays - skip them entirely for compact response
-                                    print(f"🔥 Skipping numpy array {section_name}.{key}")
-                                    continue
-                                    
-                                elif isinstance(value, (list, tuple)) and len(value) > 100:
-                                    # Skip very large lists (likely sample arrays)
-                                    print(f"🔥 Skipping large array {section_name}.{key} (length: {len(value)})")
-                                    continue
-                                    
-                                else:
-                                    # Include smaller objects as-is
-                                    print(f"🔥 Including {section_name}.{key} = {type(value)}")
-                                    clean_result[section_name][key] = value
-                        else:
-                            # If section is not a dict, include it as-is (but this shouldn't happen)
-                            print(f"🔥 Non-dict section {section_name}: {type(section_data)}")
-                            clean_result[section_name] = section_data
-                
-                print(f"🔥 Clean result structure: {list(clean_result.keys())}")
-                for section in clean_result:
-                    if isinstance(clean_result[section], dict):
-                        print(f"🔥   {section}: {list(clean_result[section].keys())}")
-                
-                # Convert results to JSON
+                clean_result = self.remove_samples_from_result(result)
                 json_result = self.convert_results_to_json(clean_result)
-                return JsonResponse(json_result, safe=False)
-
-            # If samples are requested, return the full result
-            print("🔥 Including full sample arrays in response")
-            json_result = self.convert_results_to_json(result)
+            else:
+                json_result = self.convert_results_to_json(result)
+            
             return JsonResponse(json_result, safe=False)
             
-        except ValueError as ve:
-            print(f"🔥 VALIDATION ERROR in run_sampler: {str(ve)}")
-            logger = logging.getLogger(__name__)
-            logger.error(f"Validation error: {str(ve)}")
-            return JsonResponse({"error": f"Data validation failed: {str(ve)}"}, status=400)
-            
         except Exception as e:
-            print(f"🔥 ERROR in run_sampler: {str(e)}")
-            print(f"🔥 ERROR traceback: {traceback.format_exc()}")
-            logger = logging.getLogger(__name__)
-            logger.error(f"Run sampler error: {str(e)}")
+            logger.error(f"Error in run_sampler: {str(e)}")
             logger.error(f"Traceback: {traceback.format_exc()}")
-            return JsonResponse({"error": str(e)}, status=400)
-    
+            return JsonResponse({"error": f"Analysis failed: {str(e)}"}, status=500)
+
+    def remove_samples_from_result(self, result):
+        """Remove sample arrays from result to reduce response size."""
+        clean_result = {}
+        
+        for section_name, section_data in result.items():
+            if section_name == 'summaries':
+                clean_result[section_name] = section_data
+            elif isinstance(section_data, dict):
+                clean_result[section_name] = {}
+                for key, value in section_data.items():
+                    if isinstance(value, dict):
+                        filtered_value = {}
+                        if 'meta' in value:
+                            filtered_value['meta'] = value['meta']
+                        if 'summary' in value:
+                            filtered_value['summary'] = value['summary']
+                        clean_result[section_name][key] = filtered_value
+                    else:
+                        clean_result[section_name][key] = value
+            else:
+                clean_result[section_name] = section_data
+        
+        return clean_result
+
     def extract_summaries(self, request):
         """Extract summaries from Xcertainty MCMC results."""
         try:
@@ -1969,7 +1846,8 @@ class Xcertainty(View):
 
     def get_default_priors(self, data):
         """Generate reasonable default priors based on the data."""
-        # FIXED: Return priors in the format xcertainty expects (dict format)
+        n_objects = len(data.get('prediction_objects', pd.DataFrame()))
+        
         return {
             'altimeter_bias': {
                 'Barometer': {'mean': 0, 'sd': 1},
@@ -1985,7 +1863,7 @@ class Xcertainty(View):
             },
             'image_altitude': [10, 100],
             'pixel_variance': [2, 1],
-            'object_lengths': [[5, 20]] * len(data.get('prediction_objects', pd.DataFrame()))
+            'object_lengths': [[1907, 9536]] * max(1, n_objects)
         }
 
     def convert_results_to_json(self, result):
