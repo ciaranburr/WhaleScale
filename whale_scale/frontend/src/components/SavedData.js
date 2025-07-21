@@ -191,16 +191,16 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     }
   };
 
-  // FIXED: Enhanced whale info extraction with proper precedence and current session handling
+  // Enhanced whale info extraction with proper precedence and current session handling
   const extractWhaleInfo = (image) => {
     console.log('Extracting whale info for image:', image.id, image.filename);
     
-    // FIXED: Check if this is THE EXACT current session image with proper ID matching
+    // Check if this is THE EXACT current session image with proper ID matching
     const isExactCurrentSessionImage = currentImageId && (image.id === currentImageId);
     console.log('Is exact current session image?', isExactCurrentSessionImage);
 
     if (isExactCurrentSessionImage && currentWhaleId && formData?.whaleName) {
-      // FIXED: Use current session data ONLY for the exact current image - extract number properly
+      // Use current session data ONLY for the exact current image - extract number properly
       const baseWhaleName = formData.whaleName.trim();
       
       // Extract number from currentWhaleId properly (e.g., "Moby2" -> "2")
@@ -345,7 +345,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     };
   };
 
-  // FIXED: Group images using enhanced whale extraction with proper session awareness
+  // Group images using enhanced whale extraction with proper session awareness
   const groupImagesByWhale = () => {
     const groups = {};
     
@@ -515,7 +515,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     );
   };
 
-  // FIXED: Render whale-grouped view with proper database precedence and current session display
+  // Render whale-grouped view with proper database precedence and current session display
   const renderWhaleGroupedView = () => {
     const whaleNames = Object.keys(whaleGroups).sort();
     
@@ -533,7 +533,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
             <div className="whale-images-grid">
               {whaleGroups[whaleName].map((image) => {
                 const whaleInfo = image.whaleInfo;
-                // FIXED: Proper display name construction
+                // Proper display name construction
                 const displayName = `${whaleInfo.whaleName}${whaleInfo.whaleNumber}`;
                 
                 // Enhanced source indicator with current session highlight
