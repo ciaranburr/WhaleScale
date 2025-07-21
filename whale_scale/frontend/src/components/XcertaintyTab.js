@@ -346,7 +346,7 @@ const XcertaintyTab = ({ currentWhaleId, formData }) => {
       try {
         const observations = prepareObservationData();
         
-        const pixelDimension = calculatePixelDimension();
+        const pixelDimension = Number(parsedMetadata.pixel_dimension || calculatePixelDimension());
         
         console.log('Prepared observations:', observations);
         console.log('Using pixel dimension:', pixelDimension);
