@@ -1712,7 +1712,10 @@ class Xcertainty(View):
             parsed_data = data.get("parsed_data", {})
             priors = data.get("priors", {})
             
-            logger.info(f"Running {sampler_type} sampler")
+            # SIMPLE: Get pixel_dimension from the request
+            pixel_dimension = data.get("pixel_dimension")
+            
+            logger.info(f"Running {sampler_type} sampler with pixel_dimension: {pixel_dimension}")
             
             xcertainty_data = {}
             
@@ -1751,12 +1754,36 @@ class Xcertainty(View):
                 verbose=data.get("verbose", True)
             )
             
+            # SIMPLE CHANGE: Just pass pixel_dimension to format_object_output
+            from MMI_CODEX.xcertainty.formatters.format_object_output import format_object_output
+            from MMI_CODEX.xcertainty.formatters.format_altimeter_output import format_altimeter_output
+            from MMI_CODEX.xcertainty.formatters.format_image_output import format_image_output
+            from MMI_CODEX.xcertainty.formatters.format_pixel_output import format_pixel_output
+            from MMI_CODEX.xcertainty.util.extract_summaries import extract_summaries
+            
+            # Get the pkg and samples from the result (this depends on your sampler structure)
+            # You might need to adjust this based on how your sampler returns data
+            pkg = getattr(sampler, 'pkg', None) if hasattr(sampler, 'pkg') else {}
+            samples = result.get('samples', np.array([]))
+            post_inds = result.get('post_inds', np.arange(len(samples)))
+            
+            # Recreate the result with pixel_dimension conversion
+            enhanced_result = {
+                'altimeters': result.get('altimeters', {}),
+                'images': result.get('images', {}),
+                'pixel_error': result.get('pixel_error', {}),
+                'objects': format_object_output(pkg, samples, post_inds, xcertainty_data['prediction_objects'], pixel_dimension=pixel_dimension),
+            }
+            
+            # Recreate summaries with the enhanced objects
+            enhanced_result['summaries'] = extract_summaries(enhanced_result)
+            
             include_samples = data.get('include_samples', False)
             
-            if include_samples:  # ← Fixed: only include samples if explicitly requested
-                json_result = self.convert_results_to_json(result)
+            if include_samples:
+                json_result = self.convert_results_to_json(enhanced_result)
             else:
-                clean_result = self.remove_samples_from_result(result)
+                clean_result = self.remove_samples_from_result(enhanced_result)
                 json_result = self.convert_results_to_json(clean_result)
             
             return JsonResponse(json_result, safe=False)
