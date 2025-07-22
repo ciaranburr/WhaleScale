@@ -1,4 +1,4 @@
-// XcertaintyTab.js - ENHANCED with Analysis Type Descriptions and FIXED whale grouping + Multi-whale selection 
+// XcertaintyTab.js - ENHANCED with Analysis Type Descriptions and FIXED whale grouping + Multi-whale selection
 
 import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';
