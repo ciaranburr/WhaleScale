@@ -95,24 +95,34 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
 
   // Extract whale info with database priority like SavedData
   const extractWhaleInfo = (image) => {
-    console.log('XcertaintyTab - Extracting whale info for image:', image.id, image.filename);
+    console.log('XcertaintyTab - DEBUG: Extracting whale info for image:', {
+      id: image.id,
+      filename: image.filename,
+      whale_name: image.whale_name,
+      whale_id: image.whale_id
+    });
     
-    // Check if this is the exact current session image
-    const isExactCurrentSessionImage = currentWhaleId && formData?.whaleName && 
-      (image.whale_id === currentWhaleId || 
-       (image.whale_name === formData.whaleName && image.whale_id && image.whale_id.startsWith(formData.whaleName)));
+    // FIXED: Check if this is THE EXACT current session image with proper ID matching
+    const isExactCurrentSessionImage = currentImageId && (image.id === currentImageId);
+    console.log('XcertaintyTab - Is exact current session image?', isExactCurrentSessionImage, 'currentImageId:', currentImageId, 'image.id:', image.id);
 
     if (isExactCurrentSessionImage && currentWhaleId && formData?.whaleName) {
-      const whaleNumber = currentWhaleId.replace(formData.whaleName, '') || "1";
+      // FIXED: Use current session data ONLY for the exact current image - extract number properly
+      const baseWhaleName = formData.whaleName.trim();
       
-      console.log('XcertaintyTab - Using current session data:', { 
-        whaleName: formData.whaleName, 
-        whaleNumber, 
-        currentWhaleId 
-      });
+      // Extract number from currentWhaleId properly (e.g., "moby2" -> "2")
+      let whaleNumber = "1";
+      if (currentWhaleId) {
+        const match = currentWhaleId.match(new RegExp(`^${baseWhaleName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`));
+        if (match && match[1]) {
+          whaleNumber = match[1];
+        }
+      }
+      
+      console.log('XcertaintyTab - Using current session data:', { baseWhaleName, whaleNumber, currentWhaleId });
       
       return {
-        whaleName: formData.whaleName,
+        whaleName: baseWhaleName,
         whaleNumber: whaleNumber,
         source: 'current_session',
         isCurrent: true
