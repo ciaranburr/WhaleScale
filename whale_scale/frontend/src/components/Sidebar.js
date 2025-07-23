@@ -135,7 +135,7 @@ export default function Sidebar({
     setInputConflict(false);
   };
 
-  // FIXED: Function to handle auto-scrape checkbox changes with immediate effect
+  // FIXED: Function to handle auto-scrape checkbox changes - NO IMMEDIATE EFFECT
   const handleAutoScrapeChange = (fieldName, enabled) => {
     console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
     
@@ -144,17 +144,8 @@ export default function Sidebar({
       [fieldName]: enabled
     }));
     
-    // IMMEDIATE EFFECT: If enabling and metadata exists, auto-fill right now
-    if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
-      console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
-      handleChange(fieldName, metadata[fieldName]);
-    }
-    
-    // CLEARING EFFECT: If disabling, optionally clear the field (you can uncomment this if desired)
-    // if (!enabled) {
-    //   console.log(`Clearing ${fieldName} because auto-scrape was disabled`);
-    //   handleChange(fieldName, "");
-    // }
+    // REMOVED IMMEDIATE EFFECT - checkboxes only control future behavior
+    console.log(`Checkbox for ${fieldName} is now ${enabled ? 'enabled' : 'disabled'} - will apply on next image upload or manual toggle`);
   };
 
   // Function to clear whale name
