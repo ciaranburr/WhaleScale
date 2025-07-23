@@ -1,5 +1,5 @@
 // File: sidebar.js
-// FIXED: Proper auto-scrape control with checkboxes that actually work
+// FIXED: Proper auto-scrape control with checkboxes that actually work - NO INFINITE LOOPS
 
 "use client";
 import React, { useState, useEffect } from "react";
@@ -71,7 +71,7 @@ export default function Sidebar({
     setWasExtractingMetadata(isExtractingMetadata);
   }, [isExtractingMetadata]);
 
-  // FIXED: Auto-scrape when metadata loads AND user has enabled checkboxes
+  // FIXED: Auto-scrape when metadata loads - NO INFINITE LOOP
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       if (!hasInitialMetadataLoaded) {
@@ -79,7 +79,7 @@ export default function Sidebar({
         console.log("Initial metadata load - auto-scraping based on default checkbox settings");
         setHasInitialMetadataLoaded(true);
         
-        // Auto-scrape on first load based on default settings
+        // Auto-scrape on first load based on current settings
         Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
           if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
             console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled by default: ${shouldAutoScrape})`);
@@ -92,25 +92,10 @@ export default function Sidebar({
             console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
           }
         });
-        return;
       }
-      
-      // SUBSEQUENT TIMES: Auto-scrape based on checkbox states (triggered by checkbox changes)
-      console.log("Processing metadata with auto-scrape settings:", currentAutoScrapeSettings);
-      
-      Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
-        // Only proceed if checkbox is checked AND metadata has the field
-        if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
-          console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
-          
-          // FIXED: Always update when this useEffect runs (it's triggered by checkbox changes)
-          onInputChange(fieldName, metadata[fieldName]);
-        } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
-          console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
-        }
-      });
+      // REMOVED: The subsequent auto-scraping logic that was causing the infinite loop
     }
-  }, [metadata, hasInitialMetadataLoaded, currentAutoScrapeSettings]);
+  }, [metadata, hasInitialMetadataLoaded]); // REMOVED: currentAutoScrapeSettings from dependencies
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -166,7 +151,7 @@ export default function Sidebar({
     setInputConflict(false);
   };
 
-  // FIXED: Function to handle auto-scrape checkbox changes with immediate effect
+  // FIXED: Function to handle auto-scrape checkbox changes with immediate effect - NO LOOPS
   const handleAutoScrapeChange = (fieldName, enabled) => {
     console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
     
@@ -180,15 +165,8 @@ export default function Sidebar({
     // IMMEDIATE EFFECT: If enabling and metadata exists, auto-fill right now
     if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
       console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
-      // FIXED: Always update when manually toggling checkbox, even if field has a value
       onInputChange(fieldName, metadata[fieldName]);
     }
-    
-    // Optional: Clear field when disabling (uncomment if desired)
-    // if (!enabled && formData[fieldName]) {
-    //   console.log(`Clearing ${fieldName} because auto-scrape was disabled`);
-    //   onInputChange(fieldName, "");
-    // }
   };
 
   // Function to clear whale name
