@@ -55,34 +55,31 @@ export default function Sidebar({
   // Add state to track initial metadata load
   const [hasInitialMetadataLoaded, setHasInitialMetadataLoaded] = useState(false);
 
-  // FIXED: Only auto-scrape after initial metadata load is complete
+  // Reset when a new image is uploaded (detect by checking if isExtractingMetadata goes from true to false)
+  const [wasExtractingMetadata, setWasExtractingMetadata] = useState(false);
+  
+  useEffect(() => {
+    if (wasExtractingMetadata && !isExtractingMetadata) {
+      // Image extraction just finished - this is a new image
+      console.log("New image detected - resetting auto-scrape flags");
+      setHasInitialMetadataLoaded(false);
+    }
+    setWasExtractingMetadata(isExtractingMetadata);
+  }, [isExtractingMetadata]);
+
+  // FIXED: Only auto-scrape after user manually enables checkboxes
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       if (!hasInitialMetadataLoaded) {
         // FIRST TIME: Just mark that we've loaded metadata, don't auto-scrape
-        console.log("Initial metadata load - not auto-scraping");
+        console.log("Initial metadata load - not auto-scraping, waiting for user interaction");
         setHasInitialMetadataLoaded(true);
         return;
       }
       
-      // SUBSEQUENT TIMES: Auto-scrape based on checkbox states
-      console.log("Processing metadata with auto-scrape settings:", autoScrapeSettings);
-      
-      Object.entries(autoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
-        // Only proceed if checkbox is checked AND metadata has the field
-        if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
-          console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
-          
-          // Only auto-fill if field is empty
-          if (!formData[fieldName] || formData[fieldName] === "") {
-            onInputChange(fieldName, metadata[fieldName]);
-          }
-        } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
-          console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
-        }
-      });
+      console.log("Auto-scrape blocked - checkboxes only work when manually toggled");
     }
-  }, [metadata, autoScrapeSettings, hasInitialMetadataLoaded]); // Updated dependencies 
+  }, [metadata, hasInitialMetadataLoaded]); // Removed autoScrapeSettings from dependencies! 
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
