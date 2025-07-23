@@ -52,18 +52,26 @@ export default function Sidebar({
     };
   }, []);
 
-  // ONLY NEW THING: Handle metadata updates with auto-scrape logic
+  // FIXED: Handle metadata updates with proper auto-scrape checkbox logic
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0) {
+      console.log("Processing metadata with auto-scrape settings:", autoScrapeSettings);
+      
       Object.entries(autoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
+        // Only proceed if checkbox is checked AND metadata has the field
         if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+          console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
+          
+          // Only auto-fill if field is empty OR we're currently extracting metadata
           if (!formData[fieldName] || formData[fieldName] === "" || isExtractingMetadata) {
             onInputChange(fieldName, metadata[fieldName]);
           }
+        } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
+          console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
         }
       });
     }
-  }, [metadata, autoScrapeSettings, isExtractingMetadata]);
+  }, [metadata, autoScrapeSettings, isExtractingMetadata]); 
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -119,16 +127,26 @@ export default function Sidebar({
     setInputConflict(false);
   };
 
-  // ONLY NEW THING: Function to handle auto-scrape checkbox changes
+  // FIXED: Function to handle auto-scrape checkbox changes with immediate effect
   const handleAutoScrapeChange = (fieldName, enabled) => {
+    console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
+    
     setAutoScrapeSettings(prev => ({
       ...prev,
       [fieldName]: enabled
     }));
     
+    // IMMEDIATE EFFECT: If enabling and metadata exists, auto-fill right now
     if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+      console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
       handleChange(fieldName, metadata[fieldName]);
     }
+    
+    // CLEARING EFFECT: If disabling, optionally clear the field (you can uncomment this if desired)
+    // if (!enabled) {
+    //   console.log(`Clearing ${fieldName} because auto-scrape was disabled`);
+    //   handleChange(fieldName, "");
+    // }
   };
 
   // Function to clear whale name
