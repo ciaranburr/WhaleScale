@@ -26,13 +26,13 @@ export default function Sidebar({
   
   // Use the settings from App.js if provided, otherwise use local state
   const [localAutoScrapeSettings, setLocalAutoScrapeSettings] = useState({
-    altitude: false,          // DISABLED by default
-    focalLength: false,       // DISABLED by default
-    imageWidth: false,        // DISABLED by default
-    imageHeight: false,       // DISABLED by default
-    fov: false,              // DISABLED by default
-    sensorWidth: false,      // DISABLED by default
-    altitudeOffset: false    // DISABLED by default
+    altitude: true,           // DEFAULT: auto-scrape ENABLED
+    focalLength: true,        // DEFAULT: auto-scrape ENABLED
+    imageWidth: true,         // DEFAULT: auto-scrape ENABLED
+    imageHeight: true,        // DEFAULT: auto-scrape ENABLED
+    fov: true,               // DEFAULT: auto-scrape ENABLED
+    sensorWidth: true,       // DEFAULT: auto-scrape ENABLED
+    altitudeOffset: true     // DEFAULT: auto-scrape ENABLED
   });
 
   const currentAutoScrapeSettings = autoScrapeSettings || localAutoScrapeSettings;
@@ -75,9 +75,23 @@ export default function Sidebar({
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       if (!hasInitialMetadataLoaded) {
-        // FIRST TIME: Just mark that we've loaded metadata, don't auto-scrape
-        console.log("Initial metadata load - not auto-scraping, waiting for user interaction");
+        // FIRST TIME: Mark loaded AND auto-scrape based on default checkbox states
+        console.log("Initial metadata load - auto-scraping based on default checkbox settings");
         setHasInitialMetadataLoaded(true);
+        
+        // Auto-scrape on first load based on default settings
+        Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
+          if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+            console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled by default: ${shouldAutoScrape})`);
+            
+            // Only auto-fill if field is empty
+            if (!formData[fieldName] || formData[fieldName] === "") {
+              onInputChange(fieldName, metadata[fieldName]);
+            }
+          } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
+            console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
+          }
+        });
         return;
       }
       

@@ -54,15 +54,15 @@ export default function App() {
     whaleName: ""
   })
   
-  // NEW: Auto-scrape settings controlled by Sidebar
+  // NEW: Auto-scrape settings controlled by Sidebar - ALL START CHECKED (auto-scraping enabled)
   const [autoScrapeSettings, setAutoScrapeSettings] = useState({
-    altitude: false,          // All start UNCHECKED
-    focalLength: false,
-    imageWidth: false,
-    imageHeight: false,
-    fov: false,
-    sensorWidth: false,
-    altitudeOffset: false
+    altitude: true,           // DEFAULT: auto-scrape ENABLED
+    focalLength: true,        // DEFAULT: auto-scrape ENABLED
+    imageWidth: true,         // DEFAULT: auto-scrape ENABLED
+    imageHeight: true,        // DEFAULT: auto-scrape ENABLED
+    fov: true,               // DEFAULT: auto-scrape ENABLED
+    sensorWidth: true,       // DEFAULT: auto-scrape ENABLED
+    altitudeOffset: true     // DEFAULT: auto-scrape ENABLED
   });
   
   const [widthSegments, setWidthSegments] = useState(null)
