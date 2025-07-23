@@ -24,13 +24,13 @@ export default function Sidebar({
   
   // Auto-scrape settings state - TRUE means auto-scrape enabled
   const [autoScrapeSettings, setAutoScrapeSettings] = useState({
-    altitude: true,
-    focalLength: true,
-    imageWidth: true,
-    imageHeight: true,
-    fov: true,
-    sensorWidth: false,
-    altitudeOffset: false
+    altitude: true,           // Default: auto-scrape enabled
+    focalLength: true,        // Default: auto-scrape enabled
+    imageWidth: true,         // Default: auto-scrape enabled
+    imageHeight: true,        // Default: auto-scrape enabled
+    fov: true,               // Default: auto-scrape enabled
+    sensorWidth: false,      // Default: auto-scrape disabled
+    altitudeOffset: false    // Default: auto-scrape disabled
   });
 
   // Check authentication status on component mount
@@ -52,13 +52,20 @@ export default function Sidebar({
     };
   }, []);
 
-  // Add state to track if user has interacted with checkboxes
-  const [hasUserInteracted, setHasUserInteracted] = useState(false);
+  // Add state to track initial metadata load
+  const [hasInitialMetadataLoaded, setHasInitialMetadataLoaded] = useState(false);
 
-  // FIXED: Only auto-scrape if user has explicitly enabled it by checking boxes
+  // FIXED: Only auto-scrape after initial metadata load is complete
   useEffect(() => {
-    // CRITICAL: Only auto-scrape if user has manually interacted with checkboxes
-    if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata && hasUserInteracted) {
+    if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
+      if (!hasInitialMetadataLoaded) {
+        // FIRST TIME: Just mark that we've loaded metadata, don't auto-scrape
+        console.log("Initial metadata load - not auto-scraping");
+        setHasInitialMetadataLoaded(true);
+        return;
+      }
+      
+      // SUBSEQUENT TIMES: Auto-scrape based on checkbox states
       console.log("Processing metadata with auto-scrape settings:", autoScrapeSettings);
       
       Object.entries(autoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
@@ -66,7 +73,7 @@ export default function Sidebar({
         if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
           console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
           
-          // Only auto-fill if field is empty AND extraction is complete
+          // Only auto-fill if field is empty
           if (!formData[fieldName] || formData[fieldName] === "") {
             onInputChange(fieldName, metadata[fieldName]);
           }
@@ -74,10 +81,8 @@ export default function Sidebar({
           console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
         }
       });
-    } else if (metadata && Object.keys(metadata).length > 0 && !hasUserInteracted) {
-      console.log("Metadata received but no user interaction with checkboxes yet - skipping auto-scrape");
     }
-  }, [metadata, autoScrapeSettings, hasUserInteracted]); // Added hasUserInteracted 
+  }, [metadata, autoScrapeSettings, hasInitialMetadataLoaded]); // Updated dependencies 
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -136,9 +141,6 @@ export default function Sidebar({
   // FIXED: Function to handle auto-scrape checkbox changes with immediate effect
   const handleAutoScrapeChange = (fieldName, enabled) => {
     console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
-    
-    // Mark that user has interacted with checkboxes
-    setHasUserInteracted(true);
     
     setAutoScrapeSettings(prev => ({
       ...prev,
