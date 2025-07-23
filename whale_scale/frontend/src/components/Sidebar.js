@@ -84,10 +84,8 @@ export default function Sidebar({
           if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
             console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled by default: ${shouldAutoScrape})`);
             
-            // Only auto-fill if field is empty on first load
-            if (!formData[fieldName] || formData[fieldName] === "") {
-              onInputChange(fieldName, metadata[fieldName]);
-            }
+            // FIXED: Always auto-fill when checkbox is enabled and we have metadata
+            onInputChange(fieldName, metadata[fieldName]);
           } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
             console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
           }
