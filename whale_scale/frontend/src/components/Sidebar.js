@@ -1,5 +1,5 @@
 // File: sidebar.js
-// MINIMAL CHANGE: Just add checkboxes to existing design
+// FIXED: Proper auto-scrape control with checkboxes that actually work
 
 "use client";
 import React, { useState, useEffect } from "react";
@@ -15,15 +15,17 @@ export default function Sidebar({
   onInputChange, 
   isExtractingMetadata, 
   onShowSavedData, 
-  currentWhaleId 
+  currentWhaleId,
+  autoScrapeSettings,      // NEW: Receive from App.js
+  setAutoScrapeSettings    // NEW: Receive from App.js
 }) {
   const [error, setError] = useState("");
   const [inputConflict, setInputConflict] = useState(false);
   const [user, setUser] = useState(null);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   
-  // NUCLEAR OPTION: All checkboxes start UNCHECKED
-  const [autoScrapeSettings, setAutoScrapeSettings] = useState({
+  // Use the settings from App.js if provided, otherwise use local state
+  const [localAutoScrapeSettings, setLocalAutoScrapeSettings] = useState({
     altitude: false,          // DISABLED by default
     focalLength: false,       // DISABLED by default
     imageWidth: false,        // DISABLED by default
@@ -32,6 +34,8 @@ export default function Sidebar({
     sensorWidth: false,      // DISABLED by default
     altitudeOffset: false    // DISABLED by default
   });
+
+  const currentAutoScrapeSettings = autoScrapeSettings || localAutoScrapeSettings;
 
   // Check authentication status on component mount
   useEffect(() => {
@@ -67,7 +71,7 @@ export default function Sidebar({
     setWasExtractingMetadata(isExtractingMetadata);
   }, [isExtractingMetadata]);
 
-  // FIXED: Only auto-scrape after user manually enables checkboxes
+  // FIXED: Auto-scrape when metadata loads AND user has enabled checkboxes
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       if (!hasInitialMetadataLoaded) {
@@ -77,9 +81,24 @@ export default function Sidebar({
         return;
       }
       
-      console.log("Auto-scrape blocked - checkboxes only work when manually toggled");
+      // SUBSEQUENT TIMES: Auto-scrape based on checkbox states
+      console.log("Processing metadata with auto-scrape settings:", currentAutoScrapeSettings);
+      
+      Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
+        // Only proceed if checkbox is checked AND metadata has the field
+        if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+          console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
+          
+          // Only auto-fill if field is empty
+          if (!formData[fieldName] || formData[fieldName] === "") {
+            onInputChange(fieldName, metadata[fieldName]);
+          }
+        } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
+          console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
+        }
+      });
     }
-  }, [metadata, hasInitialMetadataLoaded]); // Removed autoScrapeSettings from dependencies! 
+  }, [metadata, hasInitialMetadataLoaded, currentAutoScrapeSettings]); // Added currentAutoScrapeSettings back!
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -135,17 +154,28 @@ export default function Sidebar({
     setInputConflict(false);
   };
 
-  // FIXED: Function to handle auto-scrape checkbox changes - NO IMMEDIATE EFFECT
+  // FIXED: Function to handle auto-scrape checkbox changes with immediate effect
   const handleAutoScrapeChange = (fieldName, enabled) => {
     console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
     
-    setAutoScrapeSettings(prev => ({
+    // Update the settings (use App.js setter if provided, otherwise local)
+    const updateSettings = setAutoScrapeSettings || setLocalAutoScrapeSettings;
+    updateSettings(prev => ({
       ...prev,
       [fieldName]: enabled
     }));
     
-    // REMOVED IMMEDIATE EFFECT - checkboxes only control future behavior
-    console.log(`Checkbox for ${fieldName} is now ${enabled ? 'enabled' : 'disabled'} - will apply on next image upload or manual toggle`);
+    // IMMEDIATE EFFECT: If enabling and metadata exists, auto-fill right now
+    if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
+      console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
+      onInputChange(fieldName, metadata[fieldName]);
+    }
+    
+    // Optional: Clear field when disabling (uncomment if desired)
+    // if (!enabled && formData[fieldName]) {
+    //   console.log(`Clearing ${fieldName} because auto-scrape was disabled`);
+    //   onInputChange(fieldName, "");
+    // }
   };
 
   // Function to clear whale name
@@ -217,7 +247,7 @@ export default function Sidebar({
     fontWeight: "bold"
   };
 
-  // ONLY NEW THING: Simple function to render inputs with optional checkbox
+  // Function to render inputs with optional checkbox
   const renderInput = (label, name, disabled = false, hasAutoScrape = false) => (
     <div className="input-group">
       <label htmlFor={`input-${name}`} style={labelStyle}>{label}</label>
@@ -232,13 +262,13 @@ export default function Sidebar({
       />
       <span id={`${name}-help`} className="sr-only">Enter the {label.toLowerCase()}</span>
       
-      {/* ONLY NEW THING: Simple checkbox underneath */}
+      {/* Auto-scrape checkbox */}
       {hasAutoScrape && (
         <div style={{ fontSize: '11px', marginTop: '3px', color: '#ffffff' }}>
           <input
             type="checkbox"
             id={`auto-${name}`}
-            checked={autoScrapeSettings[name] || false}
+            checked={currentAutoScrapeSettings[name] || false}
             onChange={(e) => handleAutoScrapeChange(name, e.target.checked)}
             style={{ marginRight: '5px' }}
             disabled={isExtractingMetadata}
@@ -263,7 +293,7 @@ export default function Sidebar({
         <p id="upload-help" className="sr-only">Choose an image to upload for processing.</p>
       </div>
 
-      {/* Whale name input - UNCHANGED */}
+      {/* Whale name input */}
       <div className="input-group">
         <label htmlFor="whale-name" style={labelStyle}>
           Whale Name
@@ -330,7 +360,7 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Loading message - UNCHANGED */}
+      {/* Loading message */}
       {isExtractingMetadata && (
         <div style={{ 
           padding: "10px", 
@@ -346,7 +376,7 @@ export default function Sidebar({
         </div>
       )}
 
-      {/* ONLY CHANGE: Added hasAutoScrape=true to these inputs */}
+      {/* All inputs with auto-scrape checkboxes */}
       {renderInput("Altitude (m)", "altitude", false, true)}
       {renderInput("Altitude Offset (m)", "altitudeOffset", false, true)}
       {renderInput("Image Width (px)", "imageWidth", false, true)}
@@ -355,7 +385,7 @@ export default function Sidebar({
       {renderInput("Field of View (°)", "fov", false, true)}
       {renderInput("Sensor Width (mm)", "sensorWidth", false, true)}
 
-      {/* Width segments - UNCHANGED */}
+      {/* Width segments */}
       <div className="input-group">
         <label htmlFor="width-segments" style={labelStyle}>
           # Width Segments <span aria-hidden="true">⚠️</span>
@@ -374,7 +404,7 @@ export default function Sidebar({
         <span id="width-segments-help" className="sr-only">Enter the number of width segments. This field is required.</span>
       </div>
 
-      {/* Color inputs - UNCHANGED */}
+      {/* Color inputs */}
       <div className="input-group">
         <label htmlFor="crosshair-size" style={labelStyle}>Crosshair Size</label>
         <input
@@ -421,7 +451,7 @@ export default function Sidebar({
         />
       </div>
 
-      {/* Error and submit - UNCHANGED */}
+      {/* Error and submit */}
       {inputConflict && (
         <p style={{ color: "#cc7000", fontWeight: "bold" }} role="alert">
           ⚠️ Your input does not match extracted metadata.
@@ -477,7 +507,7 @@ export default function Sidebar({
         📁 {user ? "View Saved Data" : "View Saved Data (Login Required)"}
       </button>
 
-      {/* Login modal - UNCHANGED */}
+      {/* Login modal */}
       {showLoginPrompt && (
         <div style={{
           position: "fixed",

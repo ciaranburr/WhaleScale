@@ -2,6 +2,7 @@
 // Authors: Alan Qiao, August Hao, Ciaran Burr
 // Purpose: Serves as the main React component for the WhaleScale frontend.
 // FIXED: Proper whale name persistence to database with correct ID counting and real-time updates
+// FIXED: Remove auto-scraping from App.js - let Sidebar handle it based on checkboxes
 
 "use client"
 import React, { useState, useEffect, useRef } from "react"
@@ -52,6 +53,18 @@ export default function App() {
     crosshairColor: "#FF0000",
     whaleName: ""
   })
+  
+  // NEW: Auto-scrape settings controlled by Sidebar
+  const [autoScrapeSettings, setAutoScrapeSettings] = useState({
+    altitude: false,          // All start UNCHECKED
+    focalLength: false,
+    imageWidth: false,
+    imageHeight: false,
+    fov: false,
+    sensorWidth: false,
+    altitudeOffset: false
+  });
+  
   const [widthSegments, setWidthSegments] = useState(null)
   const [rulerData, setRulerData] = useState(null)
   const [manualCurveData, setManualCurveData] = useState(null)
@@ -93,8 +106,6 @@ export default function App() {
     console.log("Cleared all measurement data and active tools - whale ID preserved");
     setTimeout(() => setSkipWhaleProcessing(false), 100);
   };
-
-  // FIND this function in your code (around line 96) and REPLACE it with this:
 
   const saveWhaleNameToDatabase = async (whaleName, whaleId, imageId) => {
     try {
@@ -290,11 +301,8 @@ export default function App() {
 
           setMetadata(newMetadata)
           
-          // Also update these values in formData
-          setFormData(prev => ({
-            ...prev,
-            ...newMetadata
-          }))
+          // FIXED: DON'T auto-update formData - let Sidebar handle it based on checkboxes
+          console.log("Metadata set, Sidebar will handle auto-scraping based on checkbox settings");
 
           console.log("Image uploaded and metadata extracted. Whale name will persist between images...");
           setBackendMessage(`📷 New image loaded. Processing whale assignment...`);
@@ -308,9 +316,6 @@ export default function App() {
       }
     }
   }
-
-  // SIMPLE FIX: Just add ONE protection check to the existing useEffect
-  // Replace your current useEffect with this - everything else stays the same
 
   useEffect(() => {
     const handleWhaleNameSaving = async () => {
@@ -1005,6 +1010,8 @@ const handleVolumeCalculation = async () => {
       <Sidebar 
         metadata={metadata} 
         formData={formData}
+        autoScrapeSettings={autoScrapeSettings}
+        setAutoScrapeSettings={setAutoScrapeSettings}
         onImageUpload={handleImageUpload} 
         onSubmit={handleSubmit}
         onInputChange={handleInputChange}
