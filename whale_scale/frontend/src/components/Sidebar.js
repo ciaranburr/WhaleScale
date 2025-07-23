@@ -54,7 +54,7 @@ export default function Sidebar({
 
   // FIXED: Handle metadata updates with proper auto-scrape checkbox logic
   useEffect(() => {
-    if (metadata && Object.keys(metadata).length > 0) {
+    if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       console.log("Processing metadata with auto-scrape settings:", autoScrapeSettings);
       
       Object.entries(autoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
@@ -62,8 +62,8 @@ export default function Sidebar({
         if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
           console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
           
-          // Only auto-fill if field is empty OR we're currently extracting metadata
-          if (!formData[fieldName] || formData[fieldName] === "" || isExtractingMetadata) {
+          // Only auto-fill if field is empty AND extraction is complete
+          if (!formData[fieldName] || formData[fieldName] === "") {
             onInputChange(fieldName, metadata[fieldName]);
           }
         } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
@@ -71,7 +71,7 @@ export default function Sidebar({
         }
       });
     }
-  }, [metadata, autoScrapeSettings, isExtractingMetadata]); 
+  }, [metadata, autoScrapeSettings]); // Removed isExtractingMetadata from dependencies 
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
