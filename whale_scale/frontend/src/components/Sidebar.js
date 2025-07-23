@@ -84,7 +84,7 @@ export default function Sidebar({
           if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
             console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled by default: ${shouldAutoScrape})`);
             
-            // Only auto-fill if field is empty
+            // Only auto-fill if field is empty on first load
             if (!formData[fieldName] || formData[fieldName] === "") {
               onInputChange(fieldName, metadata[fieldName]);
             }
@@ -95,7 +95,7 @@ export default function Sidebar({
         return;
       }
       
-      // SUBSEQUENT TIMES: Auto-scrape based on checkbox states
+      // SUBSEQUENT TIMES: Auto-scrape based on checkbox states (triggered by checkbox changes)
       console.log("Processing metadata with auto-scrape settings:", currentAutoScrapeSettings);
       
       Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
@@ -103,16 +103,14 @@ export default function Sidebar({
         if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
           console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled: ${shouldAutoScrape})`);
           
-          // Only auto-fill if field is empty
-          if (!formData[fieldName] || formData[fieldName] === "") {
-            onInputChange(fieldName, metadata[fieldName]);
-          }
+          // FIXED: Always update when this useEffect runs (it's triggered by checkbox changes)
+          onInputChange(fieldName, metadata[fieldName]);
         } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
           console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
         }
       });
     }
-  }, [metadata, hasInitialMetadataLoaded, currentAutoScrapeSettings]); // Added currentAutoScrapeSettings back!
+  }, [metadata, hasInitialMetadataLoaded, currentAutoScrapeSettings]);
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -182,6 +180,7 @@ export default function Sidebar({
     // IMMEDIATE EFFECT: If enabling and metadata exists, auto-fill right now
     if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
       console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
+      // FIXED: Always update when manually toggling checkbox, even if field has a value
       onInputChange(fieldName, metadata[fieldName]);
     }
     
