@@ -22,15 +22,15 @@ export default function Sidebar({
   const [user, setUser] = useState(null);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   
-  // Auto-scrape settings state - TRUE means auto-scrape enabled
+  // NUCLEAR OPTION: All checkboxes start UNCHECKED
   const [autoScrapeSettings, setAutoScrapeSettings] = useState({
-    altitude: true,           // Default: auto-scrape enabled
-    focalLength: true,        // Default: auto-scrape enabled
-    imageWidth: true,         // Default: auto-scrape enabled
-    imageHeight: true,        // Default: auto-scrape enabled
-    fov: true,               // Default: auto-scrape enabled
-    sensorWidth: false,      // Default: auto-scrape disabled
-    altitudeOffset: false    // Default: auto-scrape disabled
+    altitude: false,          // DISABLED by default
+    focalLength: false,       // DISABLED by default
+    imageWidth: false,        // DISABLED by default
+    imageHeight: false,       // DISABLED by default
+    fov: false,              // DISABLED by default
+    sensorWidth: false,      // DISABLED by default
+    altitudeOffset: false    // DISABLED by default
   });
 
   // Check authentication status on component mount
