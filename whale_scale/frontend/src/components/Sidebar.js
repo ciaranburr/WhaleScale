@@ -22,7 +22,7 @@ export default function Sidebar({
   const [user, setUser] = useState(null);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   
-  // ONLY NEW THING: Auto-scrape settings state
+  // Auto-scrape settings state - TRUE means auto-scrape enabled
   const [autoScrapeSettings, setAutoScrapeSettings] = useState({
     altitude: true,
     focalLength: true,
@@ -52,9 +52,13 @@ export default function Sidebar({
     };
   }, []);
 
-  // FIXED: Handle metadata updates with proper auto-scrape checkbox logic
+  // Add state to track if user has interacted with checkboxes
+  const [hasUserInteracted, setHasUserInteracted] = useState(false);
+
+  // FIXED: Only auto-scrape if user has explicitly enabled it by checking boxes
   useEffect(() => {
-    if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
+    // CRITICAL: Only auto-scrape if user has manually interacted with checkboxes
+    if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata && hasUserInteracted) {
       console.log("Processing metadata with auto-scrape settings:", autoScrapeSettings);
       
       Object.entries(autoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
@@ -70,8 +74,10 @@ export default function Sidebar({
           console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
         }
       });
+    } else if (metadata && Object.keys(metadata).length > 0 && !hasUserInteracted) {
+      console.log("Metadata received but no user interaction with checkboxes yet - skipping auto-scrape");
     }
-  }, [metadata, autoScrapeSettings]); // Removed isExtractingMetadata from dependencies 
+  }, [metadata, autoScrapeSettings, hasUserInteracted]); // Added hasUserInteracted 
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {
@@ -130,6 +136,9 @@ export default function Sidebar({
   // FIXED: Function to handle auto-scrape checkbox changes with immediate effect
   const handleAutoScrapeChange = (fieldName, enabled) => {
     console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
+    
+    // Mark that user has interacted with checkboxes
+    setHasUserInteracted(true);
     
     setAutoScrapeSettings(prev => ({
       ...prev,
