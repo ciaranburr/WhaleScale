@@ -673,7 +673,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
                 style={{ marginLeft: '10px', padding: '4px 8px' }}
               >
                 <option value="single_whale">Single Whale</option>
-                <option value="multi_whale">Multiple Whales (Growth Curve)</option>
+                <option value="multi_whale">Multiple Whales</option>
               </select>
             </p>
             
