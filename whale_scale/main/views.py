@@ -1708,87 +1708,147 @@ class Xcertainty(View):
         logger = logging.getLogger(__name__)
         
         try:
-            data = json.loads(request.body)
-            parsed_data = data.get("parsed_data", {})
-            priors = data.get("priors", {})
+            print("🔬 ========== XCERTAINTY RUN_SAMPLER ==========")
             
-            # SIMPLE: Get pixel_dimension from the request
-            pixel_dimension = data.get("pixel_dimension")
+            request_data = json.loads(request.body)
+            print(f"📊 Received request keys: {list(request_data.keys())}")
             
-            logger.info(f"Running {sampler_type} sampler with pixel_dimension: {pixel_dimension}")
+            # CRITICAL FIX: Handle both 'data' and 'parsed_data' parameter names
+            if 'data' in request_data:
+                parsed_data = request_data['data']
+                print("✅ Using 'data' parameter")
+            elif 'parsed_data' in request_data:
+                parsed_data = request_data['parsed_data']
+                print("✅ Using 'parsed_data' parameter")
+            else:
+                return JsonResponse({"error": "Missing 'data' parameter"}, status=400)
             
+            priors = request_data.get('priors', {})
+            pixel_dimension = request_data.get('pixel_dimension')
+            include_samples = request_data.get('include_samples', False)
+            niter = request_data.get('niter', 1000)
+            thin = request_data.get('thin', 1)
+            summary_burn = request_data.get('summary_burn', 0.5)
+            
+            print(f"📊 Parsed data keys: {list(parsed_data.keys()) if isinstance(parsed_data, dict) else 'Not a dict'}")
+            print(f"🔧 Parameters: niter={niter}, thin={thin}, summary_burn={summary_burn}")
+            print(f"📐 Pixel dimension: {pixel_dimension}")
+            
+            # CRITICAL: Check for required data
+            required_keys = ['pixel_counts', 'prediction_objects', 'image_info']
+            missing_keys = [key for key in required_keys if key not in parsed_data or not parsed_data[key]]
+            if missing_keys:
+                error_msg = f"Missing required data: {missing_keys}"
+                print(f"❌ {error_msg}")
+                return JsonResponse({"error": error_msg}, status=400)
+            
+            print(f"✅ All required data present")
+            print(f"📏 Pixel counts: {len(parsed_data['pixel_counts'])} rows")
+            print(f"🎯 Prediction objects: {len(parsed_data['prediction_objects'])} rows")
+            print(f"📷 Images: {len(parsed_data['image_info'])} rows")
+            
+            # Convert data to proper format for Xcertainty
             xcertainty_data = {}
             
-            if 'pixel_counts' in parsed_data and parsed_data['pixel_counts']:
+            # Convert pixel_counts to DataFrame
+            if parsed_data['pixel_counts']:
                 xcertainty_data['pixel_counts'] = pd.DataFrame(parsed_data['pixel_counts'])
+                print(f"📊 Pixel counts DataFrame shape: {xcertainty_data['pixel_counts'].shape}")
+                print(f"📊 Pixel counts columns: {xcertainty_data['pixel_counts'].columns.tolist()}")
+                print(f"📊 Pixel counts preview:")
+                print(xcertainty_data['pixel_counts'].head())
             else:
                 raise ValueError("No pixel count data available")
             
-            xcertainty_data['training_objects'] = None
-            
-            if ('prediction_objects' in parsed_data and parsed_data['prediction_objects']):
-                xcertainty_data['prediction_objects'] = pd.DataFrame(parsed_data['prediction_objects'])
+            # Handle training_objects (can be None for independent length)
+            if parsed_data.get('training_objects'):
+                xcertainty_data['training_objects'] = pd.DataFrame(parsed_data['training_objects'])
+                print(f"📚 Training objects: {len(xcertainty_data['training_objects'])} rows")
             else:
+                xcertainty_data['training_objects'] = None
+                print("📚 No training objects (this is OK for independent length)")
+            
+            # Convert prediction_objects to DataFrame
+            if parsed_data['prediction_objects']:
+                xcertainty_data['prediction_objects'] = pd.DataFrame(parsed_data['prediction_objects'])
+                print(f"🎯 Prediction objects DataFrame shape: {xcertainty_data['prediction_objects'].shape}")
+                print(f"🎯 Prediction objects preview:")
+                print(xcertainty_data['prediction_objects'].head())
+            else:
+                # Create prediction objects from pixel counts if missing
                 xcertainty_data['prediction_objects'] = xcertainty_data['pixel_counts'][
                     ['Subject', 'Measurement', 'Timepoint']
                 ].drop_duplicates()
+                print("🎯 Created prediction objects from pixel counts")
             
-            if ('image_info' in parsed_data and parsed_data['image_info']):
+            # Convert image_info to DataFrame
+            if parsed_data['image_info']:
                 xcertainty_data['image_info'] = pd.DataFrame(parsed_data['image_info'])
+                print(f"📷 Image info DataFrame shape: {xcertainty_data['image_info'].shape}")
+                print(f"📷 Image info preview:")
+                print(xcertainty_data['image_info'].head())
             else:
                 raise ValueError("No image info available")
             
+            # Add pixel_dimension to data if provided
+            if pixel_dimension:
+                xcertainty_data['pixel_dimension'] = pixel_dimension
+            
+            # Use default priors if none provided
             if not priors:
                 priors = self.get_default_priors(xcertainty_data)
+                print("🔧 Using default priors")
             
+            print(f"🚀 Starting {sampler_type} sampler...")
+            
+            # Import and run the appropriate sampler
             if sampler_type == "independent_length":
                 from MMI_CODEX.xcertainty.samplers.independent_length_sampler import independent_length_sampler
+                print("📦 Creating independent_length_sampler...")
                 sampler = independent_length_sampler(data=xcertainty_data, priors=priors)
+                print("✅ Sampler created successfully")
+            elif sampler_type == "nondecreasing_length":
+                from MMI_CODEX.xcertainty.samplers.nondecreasing_length_sampler import nondecreasing_length_sampler
+                sampler = nondecreasing_length_sampler(data=xcertainty_data, priors=priors)
+            elif sampler_type == "growth_curve":
+                from MMI_CODEX.xcertainty.samplers.growth_curve_sampler import growth_curve_sampler
+                subject_info = request_data.get('subject_info', [])
+                if isinstance(subject_info, list):
+                    subject_info = pd.DataFrame(subject_info)
+                sampler = growth_curve_sampler(data=xcertainty_data, priors=priors, subject_info=subject_info)
+            elif sampler_type == "calibration":
+                from MMI_CODEX.xcertainty.samplers.calibration_sampler import calibration_sampler
+                sampler = calibration_sampler(data=xcertainty_data, priors=priors)
             else:
-                return JsonResponse({"error": "Only independent_length sampler is currently working"}, status=400)
+                return JsonResponse({"error": f"Unknown sampler type: {sampler_type}"}, status=400)
             
+            print("🎯 Running MCMC sampling...")
+            
+            # Run the sampler
             result = sampler(
-                niter=data.get("niter", 1000), 
-                thin=data.get("thin", 1), 
-                summary_burn=data.get("summary_burn", 0.5),
-                verbose=data.get("verbose", True)
+                niter=niter, 
+                thin=thin, 
+                summary_burn=summary_burn,
+                verbose=True
             )
             
-            # SIMPLE CHANGE: Just pass pixel_dimension to format_object_output
-            from MMI_CODEX.xcertainty.formatters.format_object_output import format_object_output
-            from MMI_CODEX.xcertainty.formatters.format_altimeter_output import format_altimeter_output
-            from MMI_CODEX.xcertainty.formatters.format_image_output import format_image_output
-            from MMI_CODEX.xcertainty.formatters.format_pixel_output import format_pixel_output
-            from MMI_CODEX.xcertainty.util.extract_summaries import extract_summaries
+            print("✅ MCMC sampling completed successfully!")
+            print(f"📊 Result keys: {list(result.keys()) if isinstance(result, dict) else 'Not a dict'}")
             
-            # Get the pkg and samples from the result (this depends on your sampler structure)
-            # You might need to adjust this based on how your sampler returns data
-            pkg = getattr(sampler, 'pkg', None) if hasattr(sampler, 'pkg') else {}
-            samples = result.get('samples', np.array([]))
-            post_inds = result.get('post_inds', np.arange(len(samples)))
-            
-            # Recreate the result with pixel_dimension conversion
-            enhanced_result = {
-                'altimeters': result.get('altimeters', {}),
-                'images': result.get('images', {}),
-                'pixel_error': result.get('pixel_error', {}),
-                'objects': format_object_output(pkg, samples, post_inds, xcertainty_data['prediction_objects'], pixel_dimension=pixel_dimension),
-            }
-            
-            # Recreate summaries with the enhanced objects
-            enhanced_result['summaries'] = extract_summaries(enhanced_result)
-            
-            include_samples = data.get('include_samples', False)
-            
+            # Clean result for JSON serialization
             if include_samples:
-                json_result = self.convert_results_to_json(enhanced_result)
+                print("📦 Including sample arrays in response")
+                json_result = self.convert_results_to_json(result)
             else:
-                clean_result = self.remove_samples_from_result(enhanced_result)
+                print("📦 Removing sample arrays from response (keeping only summaries)")
+                clean_result = self.remove_samples_from_result(result)
                 json_result = self.convert_results_to_json(clean_result)
             
+            print("🎉 Analysis completed successfully!")
             return JsonResponse(json_result, safe=False)
             
         except Exception as e:
+            print(f"❌ Error in run_sampler: {str(e)}")
             logger.error(f"Error in run_sampler: {str(e)}")
             logger.error(f"Traceback: {traceback.format_exc()}")
             return JsonResponse({"error": f"Analysis failed: {str(e)}"}, status=500)
