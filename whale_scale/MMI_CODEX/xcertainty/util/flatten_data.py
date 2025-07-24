@@ -4,6 +4,7 @@ https://github.com/MMI-CODEX/Xcertainty/blob/main/R/flatten_data.R
 
 Author: Jason Fitzpatrick
 FIXED: Better error handling and debug output to track your actual data
+CRITICAL FIX: Properly handle pixel count data extraction
 '''
 
 import pandas as pd
@@ -42,7 +43,10 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
     
     print(f"✅ All required priors present")
     
-    # Validate inputs
+    # CRITICAL FIX: Validate inputs properly
+    if pixel_counts is None or len(pixel_counts) == 0:
+        raise ValueError("❌ No pixel count data provided - this is required for analysis!")
+    
     validate_pixel_counts(pixel_counts)
     validate_image_info(image_info)
     
@@ -220,25 +224,49 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
     
     pkg['inits']['object_length'] = object_lengths
     
-    # CRITICAL: Process pixel counts - this is your ACTUAL measurement data!
+    # 🔧 CRITICAL FIX: Process pixel counts - this is your ACTUAL measurement data!
+    print(f"\n📊 PROCESSING PIXEL COUNTS (YOUR ACTUAL DATA):")
+    print(f"  Input pixel counts shape: {pixel_counts.shape}")
+    print(f"  Pixel counts columns: {pixel_counts.columns.tolist()}")
+    print(f"  Object list shape: {object_list.shape}")
+    
     if not pixel_counts.empty and not object_list.empty:
-        print(f"\n📊 PROCESSING PIXEL COUNTS (YOUR ACTUAL DATA):")
-        print(f"  Input pixel counts: {len(pixel_counts)}")
+        print(f"  📊 Pixel counts preview:")
+        print(pixel_counts.head())
         
+        print(f"  📊 Object list preview:")
+        print(object_list.head())
+        
+        # CRITICAL FIX: Ensure proper column matching
+        merge_columns = ['Subject', 'Measurement', 'Timepoint']
+        print(f"  🔗 Merging on columns: {merge_columns}")
+        
+        # Add index to object list for reference
+        object_list_indexed = object_list.reset_index().rename(columns={'index': 'object_idx'})
+        print(f"  📋 Object list with index:")
+        print(object_list_indexed.head())
+        
+        # Merge pixel counts with objects
         pixel_with_objects = pixel_counts.merge(
-            object_list.reset_index().rename(columns={'index': 'object_idx'}),
-            on=['Subject', 'Measurement', 'Timepoint'],
+            object_list_indexed,
+            on=merge_columns,
             how='left'
         )
         
-        print(f"  After merging with objects: {len(pixel_with_objects)}")
+        print(f"  🔗 After merging with objects: {len(pixel_with_objects)} rows")
+        print(f"  📋 Merged data preview:")
+        print(pixel_with_objects.head())
         
+        # Create image index mapping
         image_to_idx = {img: i for i, img in enumerate(pkg['maps']['images'])}
+        print(f"  📷 Image mapping: {image_to_idx}")
+        
         pixel_with_objects['image_idx'] = pixel_with_objects['Image'].map(image_to_idx)
         
-        valid_pixels = pixel_with_objects.dropna(subset=['object_idx', 'image_idx'])
+        # Filter for valid data
+        valid_pixels = pixel_with_objects.dropna(subset=['object_idx', 'image_idx', 'PixelCount'])
         
-        print(f"  Valid pixel measurements: {len(valid_pixels)}")
+        print(f"  ✅ Valid pixel measurements: {len(valid_pixels)}")
         
         if len(valid_pixels) > 0:
             pkg['constants']['n_pixel_counts'] = len(valid_pixels)
@@ -246,17 +274,24 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
             pkg['constants']['pixel_count_expected_object'] = valid_pixels['object_idx'].astype(int).values
             pkg['constants']['pixel_count_expected_image'] = valid_pixels['image_idx'].astype(int).values
             
-            print(f"📏 STORED ACTUAL MEASUREMENTS:")
+            print(f"📏 ✅ STORED ACTUAL MEASUREMENTS SUCCESSFULLY:")
             print(f"  Count: {len(pkg['data']['pixel_count_observed'])}")
             print(f"  Values: {pkg['data']['pixel_count_observed']}")
             print(f"  Range: {pkg['data']['pixel_count_observed'].min():.0f} - {pkg['data']['pixel_count_observed'].max():.0f} pixels")
             print(f"  Mean: {pkg['data']['pixel_count_observed'].mean():.0f} pixels")
+            print(f"  Object indices: {pkg['constants']['pixel_count_expected_object']}")
+            print(f"  Image indices: {pkg['constants']['pixel_count_expected_image']}")
         else:
-            print("❌ No valid pixel measurements after processing!")
-            pkg['constants']['n_pixel_counts'] = 0
-            pkg['data']['pixel_count_observed'] = np.array([])
-            pkg['constants']['pixel_count_expected_object'] = np.array([])
-            pkg['constants']['pixel_count_expected_image'] = np.array([])
+            print("❌ CRITICAL ERROR: No valid pixel measurements after processing!")
+            print("  Debugging info:")
+            print(f"    Original pixel_counts: {len(pixel_counts)}")
+            print(f"    After merge: {len(pixel_with_objects)}")
+            print(f"    Missing object_idx: {pixel_with_objects['object_idx'].isna().sum()}")
+            print(f"    Missing image_idx: {pixel_with_objects['image_idx'].isna().sum()}")
+            print(f"    Missing PixelCount: {pixel_with_objects['PixelCount'].isna().sum()}")
+            
+            # Emergency fallback
+            raise ValueError("No valid pixel measurements found after processing - check data format")
         
         # Store camera parameters for each image
         pkg['constants']['image_focal_length'] = np.array([
@@ -274,14 +309,10 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
         
         print(f"📷 Camera parameters stored for {len(pkg['maps']['images'])} images")
     else:
-        print("❌ NO PIXEL COUNT DATA OR OBJECTS!")
-        pkg['constants']['n_pixel_counts'] = 0
-        pkg['data']['pixel_count_observed'] = np.array([])
-        pkg['constants']['pixel_count_expected_object'] = np.array([])
-        pkg['constants']['pixel_count_expected_image'] = np.array([])
-        pkg['constants']['image_focal_length'] = np.array([])
-        pkg['constants']['image_width'] = np.array([])
-        pkg['constants']['image_sensor_width'] = np.array([])
+        print("❌ CRITICAL ERROR: NO PIXEL COUNT DATA OR OBJECTS!")
+        print(f"  Pixel counts empty: {pixel_counts.empty}")
+        print(f"  Object list empty: {object_list.empty}")
+        raise ValueError("No pixel count data or objects available for analysis")
     
     # Initialize growth curve constants
     pkg['constants']['n_basic_objects'] = 0
@@ -296,8 +327,9 @@ def flatten_data(data=None, priors=None, pixel_counts=None,
     print(f"  🐋 {len(object_list)} objects")
     
     if pkg['constants']['n_pixel_counts'] > 0:
-        print(f"🎯 YOUR ACTUAL WHALE MEASUREMENTS ARE NOW IN THE ANALYSIS!")
+        print(f"🎯 ✅ YOUR ACTUAL WHALE MEASUREMENTS ARE NOW IN THE ANALYSIS!")
     else:
         print(f"❌ NO ACTUAL MEASUREMENTS FOUND - CHECK YOUR DATA!")
+        raise ValueError("No pixel count data available")
     
     return pkg
