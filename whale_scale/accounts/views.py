@@ -94,6 +94,7 @@ def signup_api(request):
         # Extract all required fields
         username = data.get('username')
         password = data.get('password')
+        email = data.get('email')  # ADDED EMAIL
         location = data.get('location')
         usage_reason = data.get('usage_reason')
         
@@ -101,6 +102,11 @@ def signup_api(request):
         if not username or not password:
             logger.warning("Missing username or password")
             return JsonResponse({'error': 'Username and password are required'}, status=400)
+        
+        # ADDED EMAIL VALIDATION
+        if not email:
+            logger.warning("Missing email")
+            return JsonResponse({'error': 'Email is required'}, status=400)
         
         if not location:
             logger.warning("Missing location")
@@ -115,6 +121,11 @@ def signup_api(request):
             logger.warning(f"Username {username} already exists")
             return JsonResponse({'error': 'Username already exists'}, status=400)
         
+        # ADDED EMAIL UNIQUENESS CHECK
+        if User.objects.filter(email=email).exists():
+            logger.warning(f"Email {email} already exists")
+            return JsonResponse({'error': 'Email already exists'}, status=400)
+        
         # Prevent @dmin username
         if username == '@dmin':
             logger.warning(f"Attempted to create reserved username: {username}")
@@ -122,8 +133,8 @@ def signup_api(request):
         
         # Create user and profile in a transaction
         with transaction.atomic():
-            # Create user
-            user = User.objects.create_user(username=username, password=password)
+            # Create user WITH EMAIL
+            user = User.objects.create_user(username=username, password=password, email=email)
             
             # Update the automatically created profile with additional information
             user.profile.location = location
@@ -133,7 +144,7 @@ def signup_api(request):
             # Log the user in
             login(request, user)
         
-        logger.info(f"User {username} created successfully with profile")
+        logger.info(f"User {username} created successfully with profile and email")
         return JsonResponse({
             'id': user.id,
             'username': user.username,
@@ -261,6 +272,8 @@ def custom_admin_dashboard(request):
     total_users = users.count()
     regular_users = users.filter(is_superuser=False).count()
     users_with_location = users.filter(profile__location__isnull=False).exclude(profile__location='').count()
+    # ADDED EMAIL STATS
+    users_with_email = users.filter(email__isnull=False).exclude(email='').count()
     
     # Get total whale statistics
     total_images = UploadedImage.objects.count()
@@ -275,6 +288,7 @@ def custom_admin_dashboard(request):
             'regular_users': regular_users,
             'admin_users': total_users - regular_users,
             'users_with_location': users_with_location,
+            'users_with_email': users_with_email,  # ADDED EMAIL STAT
             'total_images': total_images,
             'total_measurements': total_measurements,
             'unique_whales': unique_whales,
