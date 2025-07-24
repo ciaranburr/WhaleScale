@@ -951,6 +951,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
                               border: selectedWhaleId === whaleId ? '2px solid #4CAF50' : '1px solid #ddd',
                               borderRadius: '4px',
                               background: selectedWhaleId === whaleId ? '#e8f5e8' : 'white',
+                              color: selectedWhaleId === whaleId ? '#2e7d32' : '#333333',  // ← ADD THIS LINE
                               cursor: 'pointer'
                             }}
                           >
@@ -1007,6 +1008,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
                                     padding: '10px',
                                     borderBottom: '1px solid #eee',
                                     background: isSelected ? '#e3f2fd' : 'white',
+                                    color: isSelected ? '#1565c0' : '#333333',  // ← ADD THIS LINE
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center'
