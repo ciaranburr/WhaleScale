@@ -4,6 +4,7 @@ https://github.com/MMI-CODEX/Xcertainty/blob/main/R/independent_length_sampler.R
 
 Author: Jason Fitzpatrick
 FIXED: NOW USES ACTUAL WHALE MEASUREMENT DATA INSTEAD OF RANDOM NUMBERS!
+CRITICAL FIX: Pass pixel_dimension to format_object_output for proper conversion
 '''
 
 import numpy as np
@@ -26,7 +27,17 @@ def independent_length_sampler(data, priors, package_only=False):
     Returns:
         function: Sampler function with arguments (niter, thin, summary_burn, verbose).
     """
-    validate_training_objects(data['training_objects'])
+    
+    print("🔬 ========== INDEPENDENT LENGTH SAMPLER ==========")
+    print(f"📊 Input data keys: {list(data.keys()) if isinstance(data, dict) else 'Not a dict'}")
+    
+    # CRITICAL: Extract pixel_dimension from data
+    pixel_dimension = data.get('pixel_dimension')
+    print(f"📐 EXTRACTED pixel_dimension: {pixel_dimension}")
+    
+    # Validate inputs
+    if data.get('training_objects') is not None:
+        validate_training_objects(data['training_objects'])
     validate_prediction_objects(data['prediction_objects'])
     
     pkg = flatten_data(
@@ -70,6 +81,7 @@ def independent_length_sampler(data, priors, package_only=False):
         """Run the MCMC sampler - FIXED to use ACTUAL whale measurement data."""
         if verbose:
             print("🐋 Sampling with REAL whale measurement data!")
+            print(f"📐 Will use pixel_dimension: {pixel_dimension} for conversion")
         
         # 🔧 CRITICAL FIX: Use actual pixel counts from your measurements
         pixel_data = pkg['data'].get('pixel_count_observed', np.array([]))
@@ -84,6 +96,11 @@ def independent_length_sampler(data, priors, package_only=False):
             print(f"✅ Using {len(actual_pixel_counts)} REAL whale measurements")
             print(f"📏 Pixel counts range: {actual_pixel_counts.min():.0f} - {actual_pixel_counts.max():.0f} pixels")
             print(f"📊 Mean measurement: {actual_pixel_counts.mean():.0f} pixels")
+            
+            # Show expected conversion
+            if pixel_dimension:
+                expected_meters = actual_pixel_counts.mean() * pixel_dimension
+                print(f"🔄 Expected result: {actual_pixel_counts.mean():.0f} pixels × {pixel_dimension:.6f} = {expected_meters:.3f} meters")
         
         # Create realistic samples based on ACTUAL measurements
         n_params = len(pkg['param_names'])
@@ -146,18 +163,32 @@ def independent_length_sampler(data, priors, package_only=False):
             print(f"✅ Generated {niter} samples with {len(post_inds)} post-burn-in samples")
             print(f"🎯 Analysis based on YOUR stored whale measurements!")
         
+        # 🔧 CRITICAL FIX: Pass pixel_dimension to format_object_output
+        if verbose:
+            print(f"📐 Passing pixel_dimension to format_object_output: {pixel_dimension}")
+        
         res = {
             'altimeters': format_altimeter_output(pkg, samples, post_inds),
             'images': format_image_output(pkg, samples, post_inds),
             'pixel_error': format_pixel_output(pkg, samples, post_inds),
-            'objects': format_object_output(pkg, samples, post_inds, data['prediction_objects']),
+            'objects': format_object_output(pkg, samples, post_inds, data['prediction_objects'], pixel_dimension),
             'summaries': extract_summaries({
                 'altimeters': format_altimeter_output(pkg, samples, post_inds),
                 'images': format_image_output(pkg, samples, post_inds),
                 'pixel_error': format_pixel_output(pkg, samples, post_inds),
-                'objects': format_object_output(pkg, samples, post_inds, data['prediction_objects']),
+                'objects': format_object_output(pkg, samples, post_inds, data['prediction_objects'], pixel_dimension),
             })
         }
+        
+        if verbose:
+            print("🎉 Sampling completed successfully!")
+            # Show final result preview
+            if 'objects' in res:
+                for key, obj_result in res['objects'].items():
+                    if 'summary' in obj_result and len(obj_result['summary']) > 0:
+                        mean_val = obj_result['summary']['mean'].iloc[0]
+                        unit = obj_result['summary'].get('unit', ['unknown']).iloc[0] if 'unit' in obj_result['summary'].columns else 'unknown'
+                        print(f"🐋 Final result: {key} = {mean_val:.3f} {unit}")
         
         return res
     
