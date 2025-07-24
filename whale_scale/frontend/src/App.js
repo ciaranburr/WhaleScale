@@ -184,7 +184,7 @@ export default function App() {
         const images = data.images || [];
         
         // FIXED: Collect all whale IDs for this whale name from database ONLY
-        // This ensures consistency and prevents counting measurement metadata twice
+        // This ensures consistency and prevents counting measurement metadata twice 
         const whaleIds = new Set();
         
         for (const image of images) {
