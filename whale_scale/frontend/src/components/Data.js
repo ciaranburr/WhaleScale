@@ -371,7 +371,18 @@ export default function Data({
         let totalMeasurements = 0;
         if (whale.measurements) {
           if (Array.isArray(whale.measurements)) {
-            totalMeasurements = whale.measurements.length;
+            // FIXED: Don't count individual TL_w segments as separate measurements
+            const uniqueTypes = new Set();
+            whale.measurements.forEach(m => {
+              if (m.measurement_type === 'ruler_complete' || m.measurement_type === 'ruler' || m.measurement_type === 'TL') {
+                uniqueTypes.add('ruler');
+              } else if (m.measurement_type.startsWith('TL_w')) {
+                // Skip individual width segments - they're part of ruler
+              } else {
+                uniqueTypes.add(m.measurement_type);
+              }
+            });
+            totalMeasurements = uniqueTypes.size;
           } else {
             // Current session format
             totalMeasurements = Object.values(whale.measurements).filter(m => m !== null).length;
@@ -390,7 +401,7 @@ export default function Data({
         row.push(formData.imageHeight || firstImage.image_height || '');
         row.push(formData.fov || firstImage.field_of_view_deg || ''); // FIXED: Now uses extracted fov
         row.push(formData.sensorWidth || ''); // FIXED: Now uses extracted sensor width
-        row.push(formData.widthSegments || ''); // FIXED: Now uses extracted width segments
+        row.push(rulerData?.widthSegments?.length || ''); // FIXED: Now uses extracted width segments
         row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
 
         // Extract measurement data
