@@ -994,7 +994,8 @@ export default function ImageViewer({
             onClick={handleCanvasClick}
             onMouseDown={handleMouseDown}
             onKeyDown={handleKeyDown}
-            className={`image-canvas ${activeTool ? `${activeTool}-active` : ""}`}
+            className={`image-canvas ${activeTool && !waitingForCrosshairs ? `${activeTool}-active` : ""}`}
+            style={{ cursor: waitingForCrosshairs ? 'default' : '' }}
             tabIndex="0"
             role="img"
             aria-label={`Image with ${
