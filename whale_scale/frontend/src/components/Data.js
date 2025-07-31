@@ -367,15 +367,25 @@ export default function Data({
         row.push(escapeCSVField(whale.whale_name));
         row.push(whale.images?.length || 1);
         
-        // Count total measurements - SHOW ACTUAL COUNT
+        // Count total measurements - SHOW ACTUAL COUNT FOR BOTH FORMATS
         let totalMeasurements = 0;
         if (whale.measurements) {
           if (Array.isArray(whale.measurements)) {
             // Database format - count ALL measurements (actual count)
             totalMeasurements = whale.measurements.length;
           } else {
-            // Current session format
-            totalMeasurements = Object.values(whale.measurements).filter(m => m !== null).length;
+            // Current session format - calculate actual count like database would have
+            // Count: ruler(1) + width_segments(3) + body_condition(1) = 5
+            let sessionCount = 0;
+            if (whale.measurements.ruler) {
+              sessionCount += 1; // main ruler
+              sessionCount += whale.measurements.ruler.widthSegments?.length || 0; // width segments
+            }
+            if (whale.measurements.manual_curve) sessionCount += 1;
+            if (whale.measurements.area) sessionCount += 1;
+            if (whale.measurements.angle) sessionCount += 1;
+            if (whale.measurements.body_condition) sessionCount += 1;
+            totalMeasurements = sessionCount;
           }
         }
         row.push(totalMeasurements);
