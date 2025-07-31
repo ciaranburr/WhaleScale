@@ -17,7 +17,8 @@ export default function Data({
   bodyConditionData, 
   pixelDimension,
   currentWhaleId,
-  user // NEW: Add user prop to know if logged in
+  user, 
+  imageFile
 }) {
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedWhales, setSelectedWhales] = useState(new Set());
@@ -27,14 +28,26 @@ export default function Data({
   // Function to fetch available whales for selection
   const fetchAvailableWhales = async () => {
     if (!user) {
-      // Not logged in - only export current whale
-      if (currentWhaleId || formData?.whaleName) {
+      // Not logged in - check if we have ANY data to export
+      const hasAnyData = formData || rulerData || manualCurveData || areaData || angleData || bodyConditionData;
+      
+      if (hasAnyData) {
+        // Create whale entry with proper fallback naming
+        const whaleName = formData?.whaleName || 
+                        (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null) ||
+                        (currentWhaleId ? currentWhaleId.replace(/\d+$/, '') : null) ||
+                        'Current Session';
+        
+        const whaleId = currentWhaleId || 
+                      (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') + '1' : null) ||
+                      'current_session';
+        
         const currentWhale = {
           id: 'current',
-          whale_name: formData?.whaleName || 'Current Whale',
-          whale_id: currentWhaleId || 'current_session',
+          whale_name: whaleName,
+          whale_id: whaleId,
           measurement_count: (rulerData ? 1 : 0) + (manualCurveData ? 1 : 0) + 
-                           (areaData ? 1 : 0) + (angleData ? 1 : 0) + (bodyConditionData ? 1 : 0),
+                          (areaData ? 1 : 0) + (angleData ? 1 : 0) + (bodyConditionData ? 1 : 0),
           image_count: 1,
           source: 'current_session'
         };
@@ -80,12 +93,16 @@ export default function Data({
 
         // Add current session whale if it exists and is different
         if (currentWhaleId && !whaleGroups[currentWhaleId]) {
+          const whaleName = formData?.whaleName || 
+                          (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null) ||
+                          'Current Session';
+          
           whaleGroups[currentWhaleId] = {
             id: currentWhaleId,
-            whale_name: formData?.whaleName || 'Current Session',
+            whale_name: whaleName,
             whale_id: currentWhaleId,
             measurement_count: (rulerData ? 1 : 0) + (manualCurveData ? 1 : 0) + 
-                             (areaData ? 1 : 0) + (angleData ? 1 : 0) + (bodyConditionData ? 1 : 0),
+                            (areaData ? 1 : 0) + (angleData ? 1 : 0) + (bodyConditionData ? 1 : 0),
             image_count: 1,
             source: 'current_session'
           };
@@ -411,6 +428,13 @@ export default function Data({
       }
       
       setSelectedWhales(new Set(['current']));
+      const whaleName = formData?.whaleName || 
+                 (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null) ||
+                 'Current Session';
+
+      const whaleId = currentWhaleId || 
+                    (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') + '1' : null) ||
+                    'current_session';
       setAvailableWhales([{
         id: 'current',
         whale_name: formData?.whaleName || 'Current Session',

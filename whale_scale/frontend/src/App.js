@@ -1130,6 +1130,7 @@ const handleVolumeCalculation = async () => {
               pixelDimension={pixelDimension}
               currentWhaleId={currentWhaleId}
               user={user}
+              imageFile={imageFile}
             />
           </>
         )}
