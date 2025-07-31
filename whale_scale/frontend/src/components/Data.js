@@ -393,7 +393,6 @@ export default function Data({
         const formData = whale.form_data || {};
         const firstImage = whale.images?.[0] || {};
 
-        // Use extracted form data with proper fallbacks
         row.push(formData.focalLength || firstImage.focal_length_mm || '');
         row.push(formData.altitude || firstImage.gps_altitude_m || '');
         row.push(formData.altitudeOffset || ''); // This is usually only in metadata
@@ -401,13 +400,8 @@ export default function Data({
         row.push(formData.imageHeight || firstImage.image_height || '');
         row.push(formData.fov || firstImage.field_of_view_deg || ''); // FIXED: Now uses extracted fov
         row.push(formData.sensorWidth || ''); // FIXED: Now uses extracted sensor width
-        
-        // TEMP: We'll calculate this after we extract ruler data below
-        const widthSegmentsCountIndex = row.length; // Remember position to update later
-        row.push(''); // Placeholder for width segments count
-        row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
 
-        // Extract measurement data
+        // Extract measurement data FIRST
         let rulerData = null;
         let curveData = null;
         let areaData = null;
@@ -494,6 +488,10 @@ export default function Data({
           bodyConditionData = whale.measurements?.body_condition;
         }
 
+        // NOW add Width_Segments and Pixel_Dimension with accurate data
+        row.push(rulerData?.widthSegments?.length || ''); // ACCURATE: Now uses actual ruler data
+        row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
+
         // Ruler measurements
         row.push(rulerData?.curveLength?.toFixed(4) || '');
         row.push(rulerData?.widthSegments?.length || '');
@@ -521,9 +519,6 @@ export default function Data({
           row.push(segment?.length || '');
           row.push(segment?.index || '');
         }
-
-        // NOW update the Width_Segments column with actual count
-        row[widthSegmentsCountIndex] = rulerData?.widthSegments?.length || '';
 
         csvRows.push(row.join(','));
       }
