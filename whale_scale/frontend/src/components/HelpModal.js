@@ -5,10 +5,6 @@
 // includes keyboard navigation (arrow keys and escape), and supports both modal and list display modes.
 // The tutorial dynamically renders sidebar field definitions and toggles visibility for specific sections.
 
-
-
-
-
 import React, { useState, useEffect } from "react"
 import "./HelpModal.css"
 

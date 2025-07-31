@@ -160,10 +160,18 @@ export default function Data({
           }
         }
 
-        // FIXED: Extract metadata from measurements to get missing fields
+        // CRITICAL FIX: Extract metadata with multiple fallback sources
         const extractedFormData = {};
         
-        // Find the most recent measurement with complete metadata
+        // 1. FIRST: Try to get from IMAGE-LEVEL data (most reliable)
+        const firstImage = whaleImages[0] || {};
+        extractedFormData.focalLength = firstImage.focal_length_mm;
+        extractedFormData.altitude = firstImage.gps_altitude_m;
+        extractedFormData.imageWidth = firstImage.image_width;
+        extractedFormData.imageHeight = firstImage.image_height;
+        extractedFormData.fov = firstImage.field_of_view_deg; // ✅ NOW EXTRACTED FROM IMAGE
+        
+        // 2. SECOND: Try to get from measurement metadata as backup
         let bestMetadata = null;
         let bestMetadataScore = 0;
         
@@ -187,77 +195,54 @@ export default function Data({
           }
         }
         
-        // Use the best metadata found, fallback to image data
-        const firstImage = whaleImages[0] || {};
-        
-        // CRITICAL FIX: Extract form data from metadata and image
-        extractedFormData.focalLength = bestMetadata?.focal_length || 
-                                      bestMetadata?.focalLength || 
-                                      firstImage.focal_length_mm;
-        
-        extractedFormData.altitude = bestMetadata?.altitude || 
-                                    bestMetadata?.gps_altitude_m || 
-                                    firstImage.gps_altitude_m;
-        
-        extractedFormData.altitudeOffset = bestMetadata?.altitude_offset || 
-                                        bestMetadata?.altitudeOffset;
-        
-        extractedFormData.imageWidth = bestMetadata?.image_width || 
-                                    bestMetadata?.imageWidth || 
-                                    firstImage.image_width;
-        
-        extractedFormData.imageHeight = bestMetadata?.image_height || 
-                                      bestMetadata?.imageHeight || 
-                                      firstImage.image_height;
-        
-        // FIXED: Extract field_of_view from metadata
-        extractedFormData.fov = bestMetadata?.field_of_view || 
-                              bestMetadata?.field_of_view_deg || 
-                              bestMetadata?.fov || 
-                              firstImage.field_of_view_deg;
-        
-        // FIXED: Extract sensor_width from metadata
-        extractedFormData.sensorWidth = bestMetadata?.sensor_width || 
-                                      bestMetadata?.sensorWidth || 
-                                      firstImage.sensor_width;
-        
-        // FIXED: Extract width_segments from metadata (look in ruler measurements)
-        const rulerMeasurement = allMeasurements.find(m => 
-          m.measurement_type === 'ruler_complete' || m.measurement_type === 'ruler'
-        );
-        
-        if (rulerMeasurement) {
-          let rulerMetadata = rulerMeasurement.metadata || rulerMeasurement.measurement_metadata || {};
-          if (typeof rulerMetadata === 'string') {
-            try {
-              rulerMetadata = JSON.parse(rulerMetadata);
-            } catch (e) {
-              rulerMetadata = {};
-            }
-          }
+        // 3. THIRD: Use measurement metadata as fallback/override ONLY if image data is missing
+        if (bestMetadata) {
+          // Only use metadata if image data is missing
+          extractedFormData.focalLength = extractedFormData.focalLength || bestMetadata.focal_length || bestMetadata.focalLength;
+          extractedFormData.altitude = extractedFormData.altitude || bestMetadata.altitude || bestMetadata.gps_altitude_m;
+          extractedFormData.altitudeOffset = bestMetadata.altitude_offset || bestMetadata.altitudeOffset;
+          extractedFormData.imageWidth = extractedFormData.imageWidth || bestMetadata.image_width || bestMetadata.imageWidth;
+          extractedFormData.imageHeight = extractedFormData.imageHeight || bestMetadata.image_height || bestMetadata.imageHeight;
           
-          // Extract width segments count
-          extractedFormData.widthSegments = rulerMetadata.segment_count || 
-                                          rulerMetadata.width_segments?.length ||
-                                          bestMetadata?.width_segments ||
-                                          bestMetadata?.widthSegments;
+          // CRITICAL: Only use metadata FOV if image-level FOV is missing
+          extractedFormData.fov = extractedFormData.fov || bestMetadata.field_of_view || bestMetadata.field_of_view_deg || bestMetadata.fov;
+          
+          // These are usually only in metadata
+          extractedFormData.sensorWidth = bestMetadata.sensor_width || bestMetadata.sensorWidth;
+          extractedFormData.altitudeOffset = bestMetadata.altitude_offset || bestMetadata.altitudeOffset;
         }
         
-        // FIXED: Extract pixel_dimension from metadata
-        const pixelDimension = bestMetadata?.pixel_dimension || 
-                            bestMetadata?.pixelDimension;
+        // 4. FOURTH: Calculate pixel_dimension if we have the required data
+        let pixelDimension = null;
+        
+        // Try to get from metadata first
+        if (bestMetadata?.pixel_dimension || bestMetadata?.pixelDimension) {
+          pixelDimension = bestMetadata.pixel_dimension || bestMetadata.pixelDimension;
+        } 
+        // If not in metadata, calculate it if we have the required fields
+        else if (extractedFormData.altitude && extractedFormData.focalLength && 
+                extractedFormData.imageWidth && extractedFormData.sensorWidth) {
+          // Calculate using Option B formula: (altitude / focal_length) * (sensor_width / image_width)
+          pixelDimension = (extractedFormData.altitude / extractedFormData.focalLength) * 
+                          (extractedFormData.sensorWidth / extractedFormData.imageWidth);
+        }
+        else if (extractedFormData.altitude && extractedFormData.fov && extractedFormData.imageWidth) {
+          // Calculate using Option A formula: scene_width / image_width
+          const fovRad = (extractedFormData.fov * Math.PI) / 180;
+          const sceneWidth = 2 * extractedFormData.altitude * Math.tan(fovRad / 2);
+          pixelDimension = sceneWidth / extractedFormData.imageWidth;
+        }
 
-        console.log('Extracted form data for whale', whaleId, ':', extractedFormData);
-        console.log('Extracted pixel dimension:', pixelDimension);
+        console.log('✅ FIXED: Extracted form data for whale', whaleId, ':', extractedFormData);
+        console.log('✅ FIXED: Calculated pixel dimension:', pixelDimension);
 
         return {
           whale_id: whaleId,
           whale_name: whaleImages[0]?.whale_name || whaleId,
           measurements: allMeasurements,
           images: whaleImages,
-          // FIXED: Include extracted form data and pixel dimension
-          form_data: extractedFormData,
-          pixel_dimension: pixelDimension
+          form_data: extractedFormData, // ✅ NOW INCLUDES FOV FROM IMAGE
+          pixel_dimension: pixelDimension // ✅ NOW PROPERLY CALCULATED
         };
       }
     } catch (error) {
@@ -391,7 +376,7 @@ export default function Data({
         row.push(formData.sensorWidth || ''); // FIXED: Now uses extracted sensor width
         row.push(formData.widthSegments || ''); // FIXED: Now uses extracted width segments
         row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
-        
+
         // Extract measurement data
         let rulerData = null;
         let curveData = null;
