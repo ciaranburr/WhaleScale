@@ -6,6 +6,7 @@
 // and crosshair manipulation for body width segmentation.
 // Also includes ARIA-compliant accessibility and responsive finalize buttons.
 // Updated: Allow multiple finalize ruler submissions without clearing measurements 
+// FIXED: Detect Shift release to finalize curved ruler and enable crosshair interaction
 
 "use client"
 
@@ -45,6 +46,9 @@ export default function ImageViewer({
   const [imageScale, setImageScale] = useState(1);
   const [spinePoints, setSpinePoints] = useState([])
   const [isMultiPointMode, setIsMultiPointMode] = useState(false)
+  
+  // FIXED: Add state to track if we're waiting for crosshair interaction
+  const [waitingForCrosshairs, setWaitingForCrosshairs] = useState(false)
 
   useEffect(() => {
     if (!image) return
@@ -97,7 +101,8 @@ export default function ImageViewer({
         })
       }
 
-      setActiveTool(null)
+      // FIXED: Don't clear tool for straight ruler - let user interact with crosshairs
+      // setActiveTool(null)
     }
   }, [points])
 
@@ -163,6 +168,34 @@ export default function ImageViewer({
     }
   }, [spinePoints, widthSegments, isMultiPointMode])
 
+  // FIXED: Add keyup event listener to detect when Shift is released
+  useEffect(() => {
+    const handleKeyUp = (e) => {
+      if (e.key === "Shift" && isMultiPointMode && spinePoints.length >= 2) {
+        console.log("Shift released - finalizing curved ruler and enabling crosshair interaction")
+        setIsMultiPointMode(false)
+        setWaitingForCrosshairs(true)
+        // Don't clear activeTool here - let user interact with crosshairs
+      }
+    }
+
+    const handleKeyDown = (e) => {
+      // Reset waiting state if user presses Shift again
+      if (e.key === "Shift" && waitingForCrosshairs) {
+        setWaitingForCrosshairs(false)
+        setIsMultiPointMode(true)
+      }
+    }
+
+    window.addEventListener("keyup", handleKeyUp)
+    window.addEventListener("keydown", handleKeyDown)
+
+    return () => {
+      window.removeEventListener("keyup", handleKeyUp)
+      window.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [isMultiPointMode, spinePoints.length, waitingForCrosshairs])
+
   const handleMouseDown = (e) => {
     const canvas = canvasRef.current
     const rect = canvas.getBoundingClientRect()
@@ -186,22 +219,26 @@ export default function ImageViewer({
       return
     }
 
-    for (let i = 0; i < crosshairs.length; i++) {
-      for (const side of ["left", "right"]) {
-        const { x: cx, y: cy } = crosshairs[i][side]
-        const dx = x - cx
-        const dy = y - cy
-        const distance = Math.sqrt(dx * dx + dy * dy)
-        if (distance < crosshairSize) {
-          setDraggingIndex({ segIndex: i, side })
-          return
+    // FIXED: Allow crosshair dragging when waiting for crosshairs or when crosshairs exist
+    if (waitingForCrosshairs || crosshairs.length > 0) {
+      for (let i = 0; i < crosshairs.length; i++) {
+        for (const side of ["left", "right"]) {
+          const { x: cx, y: cy } = crosshairs[i][side]
+          const dx = x - cx
+          const dy = y - cy
+          const distance = Math.sqrt(dx * dx + dy * dy)
+          if (distance < crosshairSize) {
+            setDraggingIndex({ segIndex: i, side })
+            return
+          }
         }
       }
     }
   }
 
   const handleCanvasClick = (e) => {
-    if (activeTool !== "ruler") return
+    // FIXED: Don't handle ruler clicks if we're waiting for crosshair interaction
+    if (activeTool !== "ruler" || waitingForCrosshairs) return
 
     const canvas = canvasRef.current
     const rect = canvas.getBoundingClientRect()
@@ -214,6 +251,7 @@ export default function ImageViewer({
     if (e.shiftKey) {
       // Multi-point curved ruler mode
       setIsMultiPointMode(true)
+      setWaitingForCrosshairs(false)
       setSpinePoints(prev => [...prev, { x, y }])
       
       // Clear straight ruler if switching modes
@@ -229,6 +267,7 @@ export default function ImageViewer({
         // Reset if switching from multi-point to straight
         setSpinePoints([])
         setIsMultiPointMode(false)
+        setWaitingForCrosshairs(false)
       }
       
       if (points.length === 2) {
@@ -251,7 +290,7 @@ export default function ImageViewer({
       const centerX = canvas.width / 2;
       const centerY = canvas.height / 2;
       
-      if (activeTool === "ruler") {
+      if (activeTool === "ruler" && !waitingForCrosshairs) {
         if (points.length === 2) {
           setPoints([{ x: centerX, y: centerY }]);
           setMainLine(null);
@@ -391,7 +430,7 @@ export default function ImageViewer({
     try {
       let curveLength, lengthPixels, coordinateData
 
-      if (isMultiPointMode && spinePoints.length >= 2) {
+      if (spinePoints.length >= 2) {
         // Curved ruler mode
         curveLength = calculateSpineLength(spinePoints) * imageScale * (pixelDimension || 1)
         lengthPixels = calculateSpineLength(spinePoints) * imageScale
@@ -941,6 +980,7 @@ export default function ImageViewer({
     setAngleLines([])
     setSpinePoints([])
     setIsMultiPointMode(false)
+    setWaitingForCrosshairs(false)
     setBackendMessage("")
   }
   
@@ -1146,15 +1186,18 @@ export default function ImageViewer({
         </label>
       )}
 
+      {/* UPDATED: Show different instructions based on mode */}
       {activeTool === "ruler" && (
         <div className="drawing-instructions" role="status" aria-live="polite">
-          {!isMultiPointMode && points.length === 0 ? 
-            "Click for straight ruler, or hold Shift + click for curved spine ruler" : 
-            isMultiPointMode ? 
-              `Curved spine: ${spinePoints.length} points. Hold Shift + click to add more points.` :
-              points.length === 1 ? 
-                "Click to place the second point for straight ruler" : 
-                "Straight ruler set. Click to restart."
+          {waitingForCrosshairs ? 
+            "Curved ruler complete! Now drag the crosshairs to adjust width measurements." :
+            !isMultiPointMode && points.length === 0 ? 
+              "Click for straight ruler, or hold Shift + click for curved spine ruler" : 
+              isMultiPointMode ? 
+                `Curved spine: ${spinePoints.length} points. Hold Shift + click to add more points. Release Shift to finish.` :
+                points.length === 1 ? 
+                  "Click to place the second point for straight ruler" : 
+                  "Straight ruler set. Drag crosshairs to adjust measurements."
           }
         </div>
       )}
