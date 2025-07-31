@@ -160,11 +160,104 @@ export default function Data({
           }
         }
 
+        // FIXED: Extract metadata from measurements to get missing fields
+        const extractedFormData = {};
+        
+        // Find the most recent measurement with complete metadata
+        let bestMetadata = null;
+        let bestMetadataScore = 0;
+        
+        for (const measurement of allMeasurements) {
+          let metadata = measurement.metadata || measurement.measurement_metadata || {};
+          
+          // Parse metadata if it's a string
+          if (typeof metadata === 'string') {
+            try {
+              metadata = JSON.parse(metadata);
+            } catch (e) {
+              metadata = {};
+            }
+          }
+          
+          // Score metadata based on how many fields it has
+          const metadataScore = Object.keys(metadata).length;
+          if (metadataScore > bestMetadataScore) {
+            bestMetadata = metadata;
+            bestMetadataScore = metadataScore;
+          }
+        }
+        
+        // Use the best metadata found, fallback to image data
+        const firstImage = whaleImages[0] || {};
+        
+        // CRITICAL FIX: Extract form data from metadata and image
+        extractedFormData.focalLength = bestMetadata?.focal_length || 
+                                      bestMetadata?.focalLength || 
+                                      firstImage.focal_length_mm;
+        
+        extractedFormData.altitude = bestMetadata?.altitude || 
+                                    bestMetadata?.gps_altitude_m || 
+                                    firstImage.gps_altitude_m;
+        
+        extractedFormData.altitudeOffset = bestMetadata?.altitude_offset || 
+                                        bestMetadata?.altitudeOffset;
+        
+        extractedFormData.imageWidth = bestMetadata?.image_width || 
+                                    bestMetadata?.imageWidth || 
+                                    firstImage.image_width;
+        
+        extractedFormData.imageHeight = bestMetadata?.image_height || 
+                                      bestMetadata?.imageHeight || 
+                                      firstImage.image_height;
+        
+        // FIXED: Extract field_of_view from metadata
+        extractedFormData.fov = bestMetadata?.field_of_view || 
+                              bestMetadata?.field_of_view_deg || 
+                              bestMetadata?.fov || 
+                              firstImage.field_of_view_deg;
+        
+        // FIXED: Extract sensor_width from metadata
+        extractedFormData.sensorWidth = bestMetadata?.sensor_width || 
+                                      bestMetadata?.sensorWidth || 
+                                      firstImage.sensor_width;
+        
+        // FIXED: Extract width_segments from metadata (look in ruler measurements)
+        const rulerMeasurement = allMeasurements.find(m => 
+          m.measurement_type === 'ruler_complete' || m.measurement_type === 'ruler'
+        );
+        
+        if (rulerMeasurement) {
+          let rulerMetadata = rulerMeasurement.metadata || rulerMeasurement.measurement_metadata || {};
+          if (typeof rulerMetadata === 'string') {
+            try {
+              rulerMetadata = JSON.parse(rulerMetadata);
+            } catch (e) {
+              rulerMetadata = {};
+            }
+          }
+          
+          // Extract width segments count
+          extractedFormData.widthSegments = rulerMetadata.segment_count || 
+                                          rulerMetadata.width_segments?.length ||
+                                          bestMetadata?.width_segments ||
+                                          bestMetadata?.widthSegments;
+        }
+        
+        // FIXED: Extract pixel_dimension from metadata
+        const pixelDimension = bestMetadata?.pixel_dimension || 
+                            bestMetadata?.pixelDimension;
+
+        console.log('Extracted form data for whale', whaleId, ':', extractedFormData);
+        console.log('Extracted pixel dimension:', pixelDimension);
+
         return {
           whale_id: whaleId,
           whale_name: whaleImages[0]?.whale_name || whaleId,
           measurements: allMeasurements,
-          images: whaleImages
+          images: whaleImages,
+          // FIXED: Include extracted form data and pixel dimension
+          form_data: extractedFormData,
+          pixel_dimension: pixelDimension
         };
       }
     } catch (error) {
@@ -285,18 +378,20 @@ export default function Data({
         }
         row.push(totalMeasurements);
 
-        // Form data
-        const formData = whale.form_data || (whale.images?.[0] || {});
-        row.push(formData.focalLength || formData.focal_length_mm || '');
-        row.push(formData.altitude || formData.gps_altitude_m || '');
-        row.push(formData.altitudeOffset || '');
-        row.push(formData.imageWidth || formData.image_width || '');
-        row.push(formData.imageHeight || formData.image_height || '');
-        row.push(formData.fov || formData.field_of_view_deg || '');
-        row.push(formData.sensorWidth || '');
-        row.push(formData.widthSegments || '');
-        row.push(whale.pixel_dimension || '');
+        const formData = whale.form_data || {};
+        const firstImage = whale.images?.[0] || {};
 
+        // Use extracted form data with proper fallbacks
+        row.push(formData.focalLength || firstImage.focal_length_mm || '');
+        row.push(formData.altitude || firstImage.gps_altitude_m || '');
+        row.push(formData.altitudeOffset || ''); // This is usually only in metadata
+        row.push(formData.imageWidth || firstImage.image_width || '');
+        row.push(formData.imageHeight || firstImage.image_height || '');
+        row.push(formData.fov || firstImage.field_of_view_deg || ''); // FIXED: Now uses extracted fov
+        row.push(formData.sensorWidth || ''); // FIXED: Now uses extracted sensor width
+        row.push(formData.widthSegments || ''); // FIXED: Now uses extracted width segments
+        row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
+        
         // Extract measurement data
         let rulerData = null;
         let curveData = null;
