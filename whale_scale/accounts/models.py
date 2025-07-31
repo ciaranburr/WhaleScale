@@ -51,7 +51,7 @@ def create_hardcoded_superuser(sender, **kwargs):
     """
     Automatically create the hardcoded superuser after migrations
     """
-    if sender.name == 'accounts':  # Only run for the accounts app
+    if sender.name == 'accounts':  # Only run for the accounts app 
         admin_username = "@dmin"
         admin_password = "Wh@!eSc@leR0cks!"
         admin_email = "admin@whalescale.local"
