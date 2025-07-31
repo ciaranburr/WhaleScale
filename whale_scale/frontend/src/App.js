@@ -1076,6 +1076,41 @@ const handleVolumeCalculation = async () => {
           fullResults: result,
           whaleId: whaleId // Store whale ID with body condition data
         });
+
+        const bodyConditionMeasurement = {
+          measurement_type: "body_condition",
+          measurement_name: `${whaleId} - Body Condition Analysis`,
+          scaled_dimension: bvKey ? result[bvKey] : 0, // Use volume as primary dimension
+          coordinate_data: [], // No coordinate data for body condition
+          metadata: {
+            body_volume: bvKey ? result[bvKey] : null,
+            body_area_index: baiKey ? result[baiKey] : null,
+            surface_area: saKey ? result[saKey] : null,
+            full_results: result,
+            bv_key: bvKey,
+            bai_key: baiKey,
+            sa_key: saKey,
+            whale_name: formData?.whaleName || (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null),
+            whale_id: whaleId,
+            subject_name: whaleId,
+            user_image_path: image,
+            image_timestamp: new Date().toISOString(),
+            measurement_timestamp: new Date().toISOString(),
+            pixel_dimension: pixelDimension,
+            focal_length: formData?.focalLength,
+            altitude: formData?.altitude,
+            altitude_offset: formData?.altitudeOffset,
+            image_width: formData?.imageWidth,
+            image_height: formData?.imageHeight,
+            field_of_view: formData?.fov,
+            field_of_view_deg: formData?.fov,
+            sensor_width: formData?.sensorWidth,
+            width_segments_count: formData?.widthSegments
+          }
+        };
+
+        // Save to database
+        saveMeasurementToDatabase(bodyConditionMeasurement);
       } else {
         setBackendMessage("⚠️ Volume calculation completed but no results returned");
       }

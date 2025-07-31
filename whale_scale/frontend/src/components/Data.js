@@ -408,6 +408,7 @@ export default function Data({
           const curveMeasurement = whale.measurements.find(m => m.measurement_type === 'curve_length');
           const areaMeasurement = whale.measurements.find(m => m.measurement_type === 'area');
           const angleMeasurement = whale.measurements.find(m => m.measurement_type === 'angle');
+          const bodyConditionMeasurement = whale.measurements.find(m => m.measurement_type === 'body_condition');
 
           if (rulerMeasurement) {
             rulerData = {
@@ -444,6 +445,31 @@ export default function Data({
               angle: angleMeasurement.scaled_dimension,
               anglePoints: angleMeasurement.coordinate_data || []
             };
+          }
+
+          if (bodyConditionMeasurement) {
+            let metadata = bodyConditionMeasurement.measurement_metadata || bodyConditionMeasurement.metadata || {};
+            
+            // Parse metadata if it's a string
+            if (typeof metadata === 'string') {
+              try {
+                metadata = JSON.parse(metadata);
+              } catch (e) {
+                metadata = {};
+              }
+            }
+            
+            bodyConditionData = {
+              volume: metadata.body_volume || bodyConditionMeasurement.scaled_dimension,
+              areaIndex: metadata.body_area_index,
+              surfaceArea: metadata.surface_area,
+              fullResults: metadata.full_results || {},
+              whaleId: metadata.whale_id || whale.whale_id
+            };
+            
+            console.log(`✅ Found body condition measurement for ${whale.whale_id}:`, bodyConditionData);
+          } else {
+            console.log(`⚠️ No body condition measurement found for ${whale.whale_id}`);
           }
         } else {
           // Current session format
