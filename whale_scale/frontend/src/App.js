@@ -54,6 +54,8 @@ export default function App() {
     whaleName: ""
   })
   
+  const [user, setUser] = useState(null)
+
   // NEW: Auto-scrape settings controlled by Sidebar - ALL START CHECKED (auto-scraping enabled)
   const [autoScrapeSettings, setAutoScrapeSettings] = useState({
     altitude: true,           // DEFAULT: auto-scrape ENABLED
@@ -88,6 +90,19 @@ export default function App() {
   const lastSavedWhaleNameRef = useRef("");
   const lastSavedImageIdRef = useRef(null);
   const lastGeneratedWhaleIdRef = useRef("");
+
+  useEffect(() => {
+    const handleAuthStateChange = (event) => {
+      const { user: newUser, isAuthenticated } = event.detail;
+      console.log('App received auth state change:', { newUser, isAuthenticated });
+      setUser(isAuthenticated ? newUser : null);
+    };
+
+    window.addEventListener('authStateChanged', handleAuthStateChange);
+    return () => {
+      window.removeEventListener('authStateChanged', handleAuthStateChange);
+    };
+  }, []);
 
   // FIXED: Function to clear all measurement data and active tools
   const clearAllMeasurementData = () => {
@@ -1114,6 +1129,7 @@ const handleVolumeCalculation = async () => {
               bodyConditionData={bodyConditionData}
               pixelDimension={pixelDimension}
               currentWhaleId={currentWhaleId}
+              user={user}
             />
           </>
         )}
@@ -1132,6 +1148,7 @@ const handleVolumeCalculation = async () => {
               bodyConditionData
             }}
             pixelDimension={pixelDimension}
+            user={user}
           />
         )}
         
