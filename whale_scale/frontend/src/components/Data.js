@@ -367,22 +367,12 @@ export default function Data({
         row.push(escapeCSVField(whale.whale_name));
         row.push(whale.images?.length || 1);
         
-        // Count total measurements
+        // Count total measurements - SHOW ACTUAL COUNT
         let totalMeasurements = 0;
         if (whale.measurements) {
           if (Array.isArray(whale.measurements)) {
-            // FIXED: Don't count individual TL_w segments as separate measurements
-            const uniqueTypes = new Set();
-            whale.measurements.forEach(m => {
-              if (m.measurement_type === 'ruler_complete' || m.measurement_type === 'ruler' || m.measurement_type === 'TL') {
-                uniqueTypes.add('ruler');
-              } else if (m.measurement_type.startsWith('TL_w')) {
-                // Skip individual width segments - they're part of ruler
-              } else {
-                uniqueTypes.add(m.measurement_type);
-              }
-            });
-            totalMeasurements = uniqueTypes.size;
+            // Database format - count ALL measurements (actual count)
+            totalMeasurements = whale.measurements.length;
           } else {
             // Current session format
             totalMeasurements = Object.values(whale.measurements).filter(m => m !== null).length;
