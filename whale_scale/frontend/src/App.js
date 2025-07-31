@@ -637,7 +637,27 @@ export default function App() {
       // Save manual curve measurements immediately
       const enhancedResult = {
         ...result,
-        subject_name: subjectName
+        subject_name: subjectName,
+        metadata: {
+          ...result.metadata,
+          whale_name: formData.whaleName || (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null),
+          whale_id: subjectName,
+          subject_name: subjectName,
+          user_image_path: result.user_image_path,
+          image_timestamp: result.image_timestamp,
+          measurement_timestamp: new Date().toISOString(),
+          // CRITICAL: Add all form data
+          pixel_dimension: pixelDimension,
+          focal_length: formData.focalLength,
+          altitude: formData.altitude,
+          altitude_offset: formData.altitudeOffset,
+          image_width: formData.imageWidth,
+          image_height: formData.imageHeight,
+          field_of_view: formData.fov,
+          field_of_view_deg: formData.fov,
+          sensor_width: formData.sensorWidth,
+          width_segments_count: formData.widthSegments
+        }
       };
       saveMeasurementToDatabase(enhancedResult);
       
@@ -747,7 +767,27 @@ export default function App() {
       // Save area measurements immediately
       const enhancedResult = {
         ...result,
-        subject_name: subjectName
+        subject_name: subjectName,
+        metadata: {
+          ...result.metadata,
+          whale_name: formData.whaleName || (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null),
+          whale_id: subjectName,
+          subject_name: subjectName,
+          user_image_path: result.user_image_path,
+          image_timestamp: result.image_timestamp,
+          measurement_timestamp: new Date().toISOString(),
+          // CRITICAL: Add all form data
+          pixel_dimension: pixelDimension,
+          focal_length: formData.focalLength,
+          altitude: formData.altitude,
+          altitude_offset: formData.altitudeOffset,
+          image_width: formData.imageWidth,
+          image_height: formData.imageHeight,
+          field_of_view: formData.fov,
+          field_of_view_deg: formData.fov,
+          sensor_width: formData.sensorWidth,
+          width_segments_count: formData.widthSegments
+        }
       };
       saveMeasurementToDatabase(enhancedResult);
       
@@ -760,7 +800,27 @@ export default function App() {
       // Save angle measurements immediately
       const enhancedResult = {
         ...result,
-        subject_name: subjectName
+        subject_name: subjectName,
+        metadata: {
+          ...result.metadata,
+          whale_name: formData.whaleName || (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null),
+          whale_id: subjectName,
+          subject_name: subjectName,
+          user_image_path: result.user_image_path,
+          image_timestamp: result.image_timestamp,
+          measurement_timestamp: new Date().toISOString(),
+          // CRITICAL: Add all form data
+          pixel_dimension: pixelDimension,
+          focal_length: formData.focalLength,
+          altitude: formData.altitude,
+          altitude_offset: formData.altitudeOffset,
+          image_width: formData.imageWidth,
+          image_height: formData.imageHeight,
+          field_of_view: formData.fov,
+          field_of_view_deg: formData.fov,
+          sensor_width: formData.sensorWidth,
+          width_segments_count: formData.widthSegments
+        }
       };
       saveMeasurementToDatabase(enhancedResult);
       

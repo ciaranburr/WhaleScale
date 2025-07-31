@@ -342,6 +342,22 @@ export default function Data({
 
       csvRows.push(headers.join(','));
 
+      // Sort whales alphabetically by name, then by ID
+      whaleDataArray.sort((a, b) => {
+        // First sort by whale name
+        const nameA = (a.whale_name || '').toLowerCase();
+        const nameB = (b.whale_name || '').toLowerCase();
+        
+        if (nameA !== nameB) {
+          return nameA.localeCompare(nameB);
+        }
+        
+        // If same name, sort by whale ID
+        const idA = (a.whale_id || '').toLowerCase();
+        const idB = (b.whale_id || '').toLowerCase();
+        return idA.localeCompare(idB);
+      });
+
       // DATA ROWS - One row per whale
       for (const whale of whaleDataArray) {
         const row = [];
