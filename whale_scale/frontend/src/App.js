@@ -719,7 +719,17 @@ export default function App() {
                 subject_name: subjectName,
                 user_image_path: prev.totalLengthResult.user_image_path,
                 image_timestamp: prev.totalLengthResult.image_timestamp,
-                measurement_timestamp: new Date().toISOString()
+                measurement_timestamp: new Date().toISOString(),
+                pixel_dimension: pixelDimension,
+                focal_length: formData.focalLength,
+                altitude: formData.altitude,
+                altitude_offset: formData.altitudeOffset,
+                image_width: formData.imageWidth,
+                image_height: formData.imageHeight,
+                field_of_view: formData.fov,
+                field_of_view_deg: formData.fov, // ← Same value, different name for compatibility
+                sensor_width: formData.sensorWidth,
+                width_segments_count: formData.widthSegments // ← RENAMED to avoid conflict
               }
             };
             
