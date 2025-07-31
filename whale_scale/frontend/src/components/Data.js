@@ -401,7 +401,10 @@ export default function Data({
         row.push(formData.imageHeight || firstImage.image_height || '');
         row.push(formData.fov || firstImage.field_of_view_deg || ''); // FIXED: Now uses extracted fov
         row.push(formData.sensorWidth || ''); // FIXED: Now uses extracted sensor width
-        row.push(rulerData?.widthSegments?.length || ''); // FIXED: Now uses extracted width segments
+        
+        // TEMP: We'll calculate this after we extract ruler data below
+        const widthSegmentsCountIndex = row.length; // Remember position to update later
+        row.push(''); // Placeholder for width segments count
         row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
 
         // Extract measurement data
@@ -518,6 +521,9 @@ export default function Data({
           row.push(segment?.length || '');
           row.push(segment?.index || '');
         }
+
+        // NOW update the Width_Segments column with actual count
+        row[widthSegmentsCountIndex] = rulerData?.widthSegments?.length || '';
 
         csvRows.push(row.join(','));
       }
