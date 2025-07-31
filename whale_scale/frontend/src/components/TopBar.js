@@ -208,7 +208,7 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
                 setActiveTool(activeTool === "ruler" ? null : "ruler");
               }
             }}
-            title={sidebarSubmitted ? "Measure Length" : "📏 (Must Submit)"}
+            title={sidebarSubmitted ? "Measure Length - Click for straight ruler, Shift+Click for curved ruler" : "📏 (Must Submit)"}
             disabled={!sidebarSubmitted}
             style={{
               opacity: sidebarSubmitted ? 1 : 0.5,

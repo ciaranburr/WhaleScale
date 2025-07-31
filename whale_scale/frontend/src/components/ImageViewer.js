@@ -43,6 +43,8 @@ export default function ImageViewer({
   const [angleLines, setAngleLines] = useState([])
   // ADD THIS LINE:
   const [imageScale, setImageScale] = useState(1);
+  const [spinePoints, setSpinePoints] = useState([])
+  const [isMultiPointMode, setIsMultiPointMode] = useState(false)
 
   useEffect(() => {
     if (!image) return
@@ -145,6 +147,22 @@ export default function ImageViewer({
     }
   }, [imgObj]);
 
+  useEffect(() => {
+    if (spinePoints.length >= 2 && isMultiPointMode) {
+      calculateCurvedSegments(spinePoints, widthSegments)
+      
+      const length = calculateSpineLength(spinePoints)
+      if (onMeasurementUpdate) {
+        onMeasurementUpdate({
+          type: "curved_ruler",
+          points: spinePoints,
+          length,
+          segments: widthSegments,
+        })
+      }
+    }
+  }, [spinePoints, widthSegments, isMultiPointMode])
+
   const handleMouseDown = (e) => {
     const canvas = canvasRef.current
     const rect = canvas.getBoundingClientRect()
@@ -192,13 +210,35 @@ export default function ImageViewer({
     const x = (e.clientX - rect.left) * scaleX
     const y = (e.clientY - rect.top) * scaleY
 
-    if (points.length === 2) {
-      setPoints([{ x, y }])
-      setMainLine(null)
-      setSegmentLines([])
-      setCrosshairs([])
+    // Check if shift is held for multi-point mode
+    if (e.shiftKey) {
+      // Multi-point curved ruler mode
+      setIsMultiPointMode(true)
+      setSpinePoints(prev => [...prev, { x, y }])
+      
+      // Clear straight ruler if switching modes
+      if (points.length > 0) {
+        setPoints([])
+        setMainLine(null)
+        setSegmentLines([])
+        setCrosshairs([])
+      }
     } else {
-      setPoints((prev) => [...prev, { x, y }])
+      // Regular straight ruler mode
+      if (isMultiPointMode) {
+        // Reset if switching from multi-point to straight
+        setSpinePoints([])
+        setIsMultiPointMode(false)
+      }
+      
+      if (points.length === 2) {
+        setPoints([{ x, y }])
+        setMainLine(null)
+        setSegmentLines([])
+        setCrosshairs([])
+      } else {
+        setPoints((prev) => [...prev, { x, y }])
+      }
     }
   }
 
@@ -269,37 +309,128 @@ export default function ImageViewer({
     setCrosshairs(initialCrosshairs)
   }
 
+  const calculateSpineLength = (spinePoints) => {
+    if (spinePoints.length < 2) return 0
+    let totalLength = 0
+    for (let i = 1; i < spinePoints.length; i++) {
+      const dx = spinePoints[i].x - spinePoints[i - 1].x
+      const dy = spinePoints[i].y - spinePoints[i - 1].y
+      totalLength += Math.hypot(dx, dy)
+    }
+    return totalLength
+  }
+
+  const calculateCurvedSegments = (spinePoints, numSegments) => {
+    if (!spinePoints || spinePoints.length < 2 || numSegments < 2) return
+
+    const segments = []
+    const totalLength = calculateSpineLength(spinePoints)
+
+    // Calculate cumulative distances
+    const distances = [0]
+    for (let i = 1; i < spinePoints.length; i++) {
+      const dx = spinePoints[i].x - spinePoints[i - 1].x
+      const dy = spinePoints[i].y - spinePoints[i - 1].y
+      distances.push(distances[distances.length - 1] + Math.hypot(dx, dy))
+    }
+
+    // Create segments at equal intervals
+    for (let i = 1; i <= numSegments; i++) {
+      const targetDistance = (i / (numSegments + 1)) * totalLength
+      
+      // Find segment containing this distance
+      let segmentIndex = 0
+      for (let j = 1; j < distances.length; j++) {
+        if (distances[j] >= targetDistance) {
+          segmentIndex = j - 1
+          break
+        }
+      }
+
+      // Interpolate position
+      const segStart = distances[segmentIndex]
+      const segEnd = distances[segmentIndex + 1] || segStart
+      const ratio = segEnd > segStart ? (targetDistance - segStart) / (segEnd - segStart) : 0
+
+      const p1 = spinePoints[segmentIndex]
+      const p2 = spinePoints[segmentIndex + 1] || p1
+
+      const segX = p1.x + (p2.x - p1.x) * ratio
+      const segY = p1.y + (p2.y - p1.y) * ratio
+
+      // Calculate perpendicular
+      const angle = p2.x !== p1.x || p2.y !== p1.y ? Math.atan2(p2.y - p1.y, p2.x - p1.x) : 0
+      const perpAngle = angle + Math.PI / 2
+      const perpLength = totalLength / 6
+
+      const perpX1 = segX + perpLength * Math.cos(perpAngle)
+      const perpY1 = segY + perpLength * Math.sin(perpAngle)
+      const perpX2 = segX - perpLength * Math.cos(perpAngle)
+      const perpY2 = segY - perpLength * Math.sin(perpAngle)
+
+      segments.push({ x1: perpX1, y1: perpY1, x2: perpX2, y2: perpY2 })
+    }
+
+    setSegmentLines(segments)
+
+    const initialCrosshairs = segments.map((seg) => {
+      const dx = seg.x2 - seg.x1
+      const dy = seg.y2 - seg.y1
+      const length = Math.hypot(dx, dy)
+      return {
+        left: { x: seg.x1, y: seg.y1 },
+        right: { x: seg.x2, y: seg.y2 },
+        origin: { x1: seg.x1, y1: seg.y1, dx, dy },
+        length: (length * (pixelDimension || 1)).toFixed(4),
+      }
+    })
+    setCrosshairs(initialCrosshairs)
+  }
+
   const handleFinalizeRuler = async () => {
     try {
-      // Request total curve length from backend
-      const payload = {
-        measurement_stack: [{
-          measurement_type: "curve",
-          name: "curve_from_crosshairs",
-          objects_params: crosshairs.map(pair => ({
-            parms: {
-              x: (pair.left.x + pair.right.x) / 2,
-              y: (pair.left.y + pair.right.y) / 2
-            }
-          }))
-        }],
-        ...(pixelDimension && { pixel_dimension: pixelDimension })
-      }
+      let curveLength, lengthPixels, coordinateData
 
-      const curveRes = await fetch("/api/morphometrix/calculate_curve/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      })
+      if (isMultiPointMode && spinePoints.length >= 2) {
+        // Curved ruler mode
+        curveLength = calculateSpineLength(spinePoints) * imageScale * (pixelDimension || 1)
+        lengthPixels = calculateSpineLength(spinePoints) * imageScale
+        coordinateData = crosshairs
+      } else if (mainLine) {
+        // Straight ruler mode (original code)
+        const payload = {
+          measurement_stack: [{
+            measurement_type: "curve",
+            name: "curve_from_crosshairs",
+            objects_params: crosshairs.map(pair => ({
+              parms: {
+                x: (pair.left.x + pair.right.x) / 2,
+                y: (pair.left.y + pair.right.y) / 2
+              }
+            }))
+          }],
+          ...(pixelDimension && { pixel_dimension: pixelDimension })
+        }
 
-      const curveResult = await curveRes.json()
-      if (!curveRes.ok) {
-        setBackendMessage(`❗ Ruler Curve error: ${curveResult.error}`)
+        const curveRes = await fetch("/api/morphometrix/calculate_curve/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+
+        const curveResult = await curveRes.json()
+        if (!curveRes.ok) {
+          setBackendMessage(`❗ Ruler Curve error: ${curveResult.error}`)
+          return
+        }
+
+        curveLength = curveResult.length * imageScale 
+        lengthPixels = Math.hypot(mainLine.x2 - mainLine.x1, mainLine.y2 - mainLine.y1) * imageScale 
+        coordinateData = crosshairs
+      } else {
+        setBackendMessage("❗ No ruler measurement to finalize")
         return
       }
-
-      const curveLength = curveResult.length * imageScale 
-      const lengthPixels = Math.hypot(mainLine.x2 - mainLine.x1, mainLine.y2 - mainLine.y1) * imageScale 
 
       // Send total TL measurement
       onBackendResult({
@@ -308,7 +439,7 @@ export default function ImageViewer({
         user_image_path: image,
         image_timestamp: metadata?.image_timestamp ?? new Date().toISOString(),
         measurement_timestamp: new Date().toISOString(),
-        coordinate_data: crosshairs,
+        coordinate_data: coordinateData,
         pixel_dimension: pixelDimension,
         pixel_count: lengthPixels,
         scaled_dimension: curveLength,
@@ -624,6 +755,28 @@ export default function ImageViewer({
       ctx.stroke()
     })
 
+    spinePoints.forEach((point, index) => {
+      ctx.beginPath()
+      ctx.arc(point.x, point.y, 36, 0, 2 * Math.PI)
+      ctx.fillStyle = index === 0 || index === spinePoints.length - 1 ? "red" : "blue"
+      ctx.strokeStyle = "white"
+      ctx.lineWidth = 30
+      ctx.fill()
+      ctx.stroke()
+    })
+
+    // Draw spine line for curved ruler
+    if (spinePoints.length > 1) {
+      ctx.beginPath()
+      ctx.moveTo(spinePoints[0].x, spinePoints[0].y)
+      for (let i = 1; i < spinePoints.length; i++) {
+        ctx.lineTo(spinePoints[i].x, spinePoints[i].y)
+      }
+      ctx.strokeStyle = segmentColor
+      ctx.lineWidth = 40
+      ctx.stroke()
+    }
+
     if (mainLine) {
       ctx.beginPath()
       ctx.moveTo(mainLine.x1, mainLine.y1)
@@ -786,6 +939,8 @@ export default function ImageViewer({
     setPolygonPoints([])
     setAnglePoints([])
     setAngleLines([])
+    setSpinePoints([])
+    setIsMultiPointMode(false)
     setBackendMessage("")
   }
   
@@ -993,7 +1148,14 @@ export default function ImageViewer({
 
       {activeTool === "ruler" && (
         <div className="drawing-instructions" role="status" aria-live="polite">
-          {points.length === 0 ? "Click to place the first point" : "Click to place the second point"}
+          {!isMultiPointMode && points.length === 0 ? 
+            "Click for straight ruler, or hold Shift + click for curved spine ruler" : 
+            isMultiPointMode ? 
+              `Curved spine: ${spinePoints.length} points. Hold Shift + click to add more points.` :
+              points.length === 1 ? 
+                "Click to place the second point for straight ruler" : 
+                "Straight ruler set. Click to restart."
+          }
         </div>
       )}
 
