@@ -1,9 +1,6 @@
 // File: data.js
 // Authors: Alan Qiao, August Hao, Ciaran Burr
-// Purpose: This React component displays all collected whale measurement data, including form inputs, curve lengths, area and angle metrics, and calculated body condition indices. 
-// It also provides a CSV export feature that combines all available data into a downloadable report.
-// The component makes the export function globally accessible via `window.exportDataToCSV` for triggering from other components like Sidebar.
-// UPDATED: Enhanced export with horizontal format and whale selection functionality 
+// Purpose: This React component displays all collected whale measurement data, including form inputs, curve lengths, area and angle metrics, and calculated body condition indices.
 
 import "./Data.css"
 import React, { useCallback, useState } from "react"
@@ -25,7 +22,7 @@ export default function Data({
   const [availableWhales, setAvailableWhales] = useState([]);
   const [isLoadingWhales, setIsLoadingWhales] = useState(false);
 
-  // Function to fetch available whales for selection
+  // fetch available whales for selection
   const fetchAvailableWhales = async () => {
     if (!user) {
       // Not logged in - check if we have ANY data to export
@@ -59,7 +56,7 @@ export default function Data({
       return;
     }
 
-    // Logged in - fetch from database
+    // if logged in, fetch from database
     setIsLoadingWhales(true);
     try {
       const response = await fetch("/api/collatrix/get_user_images/", {
@@ -70,7 +67,6 @@ export default function Data({
       if (response.ok) {
         const data = await response.json();
         
-        // Group by whale and get measurement counts
         const whaleGroups = {};
         for (const image of data.images) {
           const whaleName = image.whale_name || 'Unknown';
@@ -91,7 +87,6 @@ export default function Data({
           whaleGroups[whaleId].image_count += 1;
         }
 
-        // Add current session whale if it exists and is different
         if (currentWhaleId && !whaleGroups[currentWhaleId]) {
           const whaleName = formData?.whaleName || 
                           (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null) ||
@@ -117,10 +112,9 @@ export default function Data({
     }
   };
 
-  // Function to fetch measurements for a specific whale
+  // function to fetch measurements for a specific whale
   const fetchWhaleMeasurements = async (whaleId) => {
     if (whaleId === 'current' || whaleId === currentWhaleId) {
-      // Return current session data
       return {
         whale_id: currentWhaleId || 'current_session',
         whale_name: formData?.whaleName || 'Current Session',
@@ -136,7 +130,7 @@ export default function Data({
       };
     }
 
-    // Fetch from database for logged-in users
+    // fetch from database for logged-in users
     try {
       const response = await fetch("/api/collatrix/get_user_images/", {
         credentials: 'include',
@@ -146,7 +140,7 @@ export default function Data({
         const data = await response.json();
         const whaleImages = data.images.filter(img => img.whale_id === whaleId);
         
-        // Fetch measurements for each image
+        // fetch measurements for each image
         const allMeasurements = [];
         for (const image of whaleImages) {
           const measurementResponse = await fetch(
@@ -160,25 +154,21 @@ export default function Data({
           }
         }
 
-        // CRITICAL FIX: Extract metadata with multiple fallback sources
         const extractedFormData = {};
         
-        // 1. FIRST: Try to get from IMAGE-LEVEL data (most reliable)
         const firstImage = whaleImages[0] || {};
         extractedFormData.focalLength = firstImage.focal_length_mm;
         extractedFormData.altitude = firstImage.gps_altitude_m;
         extractedFormData.imageWidth = firstImage.image_width;
         extractedFormData.imageHeight = firstImage.image_height;
-        extractedFormData.fov = firstImage.field_of_view_deg; // ✅ NOW EXTRACTED FROM IMAGE
+        extractedFormData.fov = firstImage.field_of_view_deg; 
         
-        // 2. SECOND: Try to get from measurement metadata as backup
         let bestMetadata = null;
         let bestMetadataScore = 0;
         
         for (const measurement of allMeasurements) {
           let metadata = measurement.metadata || measurement.measurement_metadata || {};
           
-          // Parse metadata if it's a string
           if (typeof metadata === 'string') {
             try {
               metadata = JSON.parse(metadata);
@@ -187,7 +177,6 @@ export default function Data({
             }
           }
           
-          // Score metadata based on how many fields it has
           const metadataScore = Object.keys(metadata).length;
           if (metadataScore > bestMetadataScore) {
             bestMetadata = metadata;
@@ -195,24 +184,20 @@ export default function Data({
           }
         }
         
-        // 3. THIRD: Use measurement metadata as fallback/override ONLY if image data is missing
         if (bestMetadata) {
-          // Only use metadata if image data is missing
           extractedFormData.focalLength = extractedFormData.focalLength || bestMetadata.focal_length || bestMetadata.focalLength;
           extractedFormData.altitude = extractedFormData.altitude || bestMetadata.altitude || bestMetadata.gps_altitude_m;
           extractedFormData.altitudeOffset = bestMetadata.altitude_offset || bestMetadata.altitudeOffset;
           extractedFormData.imageWidth = extractedFormData.imageWidth || bestMetadata.image_width || bestMetadata.imageWidth;
           extractedFormData.imageHeight = extractedFormData.imageHeight || bestMetadata.image_height || bestMetadata.imageHeight;
           
-          // CRITICAL: Only use metadata FOV if image-level FOV is missing
           extractedFormData.fov = extractedFormData.fov || bestMetadata.field_of_view || bestMetadata.field_of_view_deg || bestMetadata.fov;
           
-          // These are usually only in metadata
           extractedFormData.sensorWidth = bestMetadata.sensor_width || bestMetadata.sensorWidth;
           extractedFormData.altitudeOffset = bestMetadata.altitude_offset || bestMetadata.altitudeOffset;
         }
         
-        // 4. FOURTH: Calculate pixel_dimension if we have the required data
+        // Calculate pixel_dimension if we have the required data
         let pixelDimension = null;
         
         // Try to get from metadata first
@@ -233,16 +218,13 @@ export default function Data({
           pixelDimension = sceneWidth / extractedFormData.imageWidth;
         }
 
-        console.log('✅ FIXED: Extracted form data for whale', whaleId, ':', extractedFormData);
-        console.log('✅ FIXED: Calculated pixel dimension:', pixelDimension);
-
         return {
           whale_id: whaleId,
           whale_name: whaleImages[0]?.whale_name || whaleId,
           measurements: allMeasurements,
           images: whaleImages,
-          form_data: extractedFormData, // ✅ NOW INCLUDES FOV FROM IMAGE
-          pixel_dimension: pixelDimension // ✅ NOW PROPERLY CALCULATED
+          form_data: extractedFormData, 
+          pixel_dimension: pixelDimension 
         };
       }
     } catch (error) {
@@ -252,7 +234,7 @@ export default function Data({
     return null;
   };
 
-  // Helper function to escape CSV fields
+  // helper function to escape CSV fields
   const escapeCSVField = (field) => {
     if (field === null || field === undefined) return '';
     const str = String(field);
@@ -262,7 +244,7 @@ export default function Data({
     return str;
   };
 
-  // Enhanced export function with horizontal format
+  // enhanced export function with horizontal format
   const exportSelectedWhales = useCallback(async () => {
     if (selectedWhales.size === 0) {
       alert("Please select at least one whale to export");
@@ -270,9 +252,6 @@ export default function Data({
     }
 
     try {
-      console.log("Starting whale export...");
-      
-      // Collect all whale data
       const whaleDataArray = [];
       for (const whaleId of selectedWhales) {
         const whaleData = await fetchWhaleMeasurements(whaleId);
@@ -286,16 +265,14 @@ export default function Data({
         return;
       }
 
-      // Create horizontal CSV format
       const csvRows = [];
       
-      // HEADER ROW - All possible measurement columns
+      // all possible measurement columns headers
       const headers = [
         'Whale_ID',
         'Whale_Name',
         'Image_Count',
         'Total_Measurements',
-        // Form data headers
         'Focal_Length_mm',
         'Altitude_m',
         'Altitude_Offset_m',
@@ -305,7 +282,6 @@ export default function Data({
         'Sensor_Width_mm',
         'Width_Segments',
         'Pixel_Dimension_m_per_px',
-        // Measurement headers
         'Ruler_Length_m',
         'Ruler_Segments_Count',
         'Manual_Curve_Length_m',
@@ -319,12 +295,11 @@ export default function Data({
         'Body_Surface_Area_m2'
       ];
 
-      // Add width segment headers dynamically
+      // add width segment headers dynamically
       const maxWidthSegments = Math.max(...whaleDataArray.map(whale => {
         if (whale.measurements?.ruler?.widthSegments) {
           return whale.measurements.ruler.widthSegments.length;
         } else if (Array.isArray(whale.measurements)) {
-          // Check database measurements for ruler_complete
           const rulerMeasurement = whale.measurements.find(m => 
             m.measurement_type === 'ruler_complete' && m.measurement_metadata?.width_segments
           );
@@ -342,9 +317,8 @@ export default function Data({
 
       csvRows.push(headers.join(','));
 
-      // Sort whales alphabetically by name, then by ID
+      // sort whales alphabetically by name, then by ID
       whaleDataArray.sort((a, b) => {
-        // First sort by whale name
         const nameA = (a.whale_name || '').toLowerCase();
         const nameB = (b.whale_name || '').toLowerCase();
         
@@ -352,34 +326,28 @@ export default function Data({
           return nameA.localeCompare(nameB);
         }
         
-        // If same name, sort by whale ID
         const idA = (a.whale_id || '').toLowerCase();
         const idB = (b.whale_id || '').toLowerCase();
         return idA.localeCompare(idB);
       });
 
-      // DATA ROWS - One row per whale
       for (const whale of whaleDataArray) {
         const row = [];
         
-        // Basic whale info
         row.push(escapeCSVField(whale.whale_id));
         row.push(escapeCSVField(whale.whale_name));
         row.push(whale.images?.length || 1);
         
-        // Count total measurements - SHOW ACTUAL COUNT FOR BOTH FORMATS
+        // count total measurements
         let totalMeasurements = 0;
         if (whale.measurements) {
           if (Array.isArray(whale.measurements)) {
-            // Database format - count ALL measurements (actual count)
             totalMeasurements = whale.measurements.length;
           } else {
-            // Current session format - calculate actual count like database would have
-            // Count: ruler(1) + width_segments(3) + body_condition(1) = 5
             let sessionCount = 0;
             if (whale.measurements.ruler) {
-              sessionCount += 1; // main ruler
-              sessionCount += whale.measurements.ruler.widthSegments?.length || 0; // width segments
+              sessionCount += 1;
+              sessionCount += whale.measurements.ruler.widthSegments?.length || 0;
             }
             if (whale.measurements.manual_curve) sessionCount += 1;
             if (whale.measurements.area) sessionCount += 1;
@@ -395,13 +363,13 @@ export default function Data({
 
         row.push(formData.focalLength || firstImage.focal_length_mm || '');
         row.push(formData.altitude || firstImage.gps_altitude_m || '');
-        row.push(formData.altitudeOffset || ''); // This is usually only in metadata
+        row.push(formData.altitudeOffset || ''); 
         row.push(formData.imageWidth || firstImage.image_width || '');
         row.push(formData.imageHeight || firstImage.image_height || '');
-        row.push(formData.fov || firstImage.field_of_view_deg || ''); // FIXED: Now uses extracted fov
-        row.push(formData.sensorWidth || ''); // FIXED: Now uses extracted sensor width
+        row.push(formData.fov || firstImage.field_of_view_deg || '');
+        row.push(formData.sensorWidth || ''); 
 
-        // Extract measurement data FIRST
+        // extract measurement data first
         let rulerData = null;
         let curveData = null;
         let areaData = null;
@@ -409,7 +377,7 @@ export default function Data({
         let bodyConditionData = null;
 
         if (Array.isArray(whale.measurements)) {
-          // Database format - find latest of each type
+          // find latest of each type
           const rulerMeasurement = whale.measurements.find(m => 
             m.measurement_type === 'ruler' || m.measurement_type === 'ruler_complete' || m.measurement_type === 'TL'
           );
@@ -424,7 +392,7 @@ export default function Data({
               widthSegments: []
             };
             
-            // Extract width segments from metadata if available
+            // extract width segments from metadata if available
             const metadata = rulerMeasurement.measurement_metadata || rulerMeasurement.metadata;
             if (metadata && metadata.width_segments) {
               rulerData.widthSegments = metadata.width_segments.map(seg => ({
@@ -458,7 +426,7 @@ export default function Data({
           if (bodyConditionMeasurement) {
             let metadata = bodyConditionMeasurement.measurement_metadata || bodyConditionMeasurement.metadata || {};
             
-            // Parse metadata if it's a string
+            // parse metadata if it's a string
             if (typeof metadata === 'string') {
               try {
                 metadata = JSON.parse(metadata);
@@ -475,12 +443,8 @@ export default function Data({
               whaleId: metadata.whale_id || whale.whale_id
             };
             
-            console.log(`✅ Found body condition measurement for ${whale.whale_id}:`, bodyConditionData);
-          } else {
-            console.log(`⚠️ No body condition measurement found for ${whale.whale_id}`);
-          }
+          } 
         } else {
-          // Current session format
           rulerData = whale.measurements?.ruler;
           curveData = whale.measurements?.manual_curve;
           areaData = whale.measurements?.area;
@@ -488,32 +452,25 @@ export default function Data({
           bodyConditionData = whale.measurements?.body_condition;
         }
 
-        // NOW add Width_Segments and Pixel_Dimension with accurate data
-        row.push(rulerData?.widthSegments?.length || ''); // ACCURATE: Now uses actual ruler data
-        row.push(whale.pixel_dimension || ''); // FIXED: Now uses extracted pixel dimension
+        row.push(rulerData?.widthSegments?.length || '');
+        row.push(whale.pixel_dimension || '');
 
-        // Ruler measurements
         row.push(rulerData?.curveLength?.toFixed(4) || '');
         row.push(rulerData?.widthSegments?.length || '');
 
-        // Manual curve measurements
         row.push(curveData?.curveLength?.toFixed(4) || '');
         row.push(curveData?.curvePoints?.length || '');
 
-        // Area measurements
         row.push(areaData?.area?.toFixed(4) || '');
         row.push(areaData?.polygonPoints?.length || '');
 
-        // Angle measurements
         row.push(angleData?.angle?.toFixed(2) || '');
         row.push(angleData?.anglePoints?.length || '');
 
-        // Body condition measurements
         row.push(bodyConditionData?.volume?.toFixed(4) || '');
         row.push(bodyConditionData?.areaIndex?.toFixed(4) || '');
         row.push(bodyConditionData?.surfaceArea?.toFixed(4) || '');
 
-        // Width segments
         for (let i = 1; i <= maxWidthSegments; i++) {
           const segment = rulerData?.widthSegments?.[i-1];
           row.push(segment?.length || '');
@@ -523,7 +480,7 @@ export default function Data({
         csvRows.push(row.join(','));
       }
 
-      // Create and download file
+      // create and download file
       const csvContent = csvRows.join('\n');
       const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
       const fileName = selectedWhales.size === 1 
@@ -544,7 +501,6 @@ export default function Data({
       setTimeout(() => URL.revokeObjectURL(url), 100);
       
       setShowExportModal(false);
-      console.log("Export completed successfully");
 
     } catch (err) {
       console.error("Error during export:", err);
@@ -552,10 +508,9 @@ export default function Data({
     }
   }, [selectedWhales, currentWhaleId, formData, rulerData, manualCurveData, areaData, angleData, bodyConditionData, pixelDimension]);
 
-  // Original export function for backward compatibility and non-logged-in users
+  // original export function for backward compatibility and non-logged-in users
   const exportDataToCSV = useCallback(() => {
     if (!user) {
-      // For non-logged-in users, just export current session
       if (!formData && !rulerData && !manualCurveData && !areaData && !angleData && !bodyConditionData) {
         alert("No data to export");
         return;
@@ -578,29 +533,25 @@ export default function Data({
         source: 'current_session'
       }]);
       
-      // Directly export current session
       setTimeout(() => {
         exportSelectedWhales();
       }, 100);
     } else {
-      // For logged-in users, show selection modal
+      // for logged-in users, show selection modal
       setShowExportModal(true);
       fetchAvailableWhales();
     }
   }, [user, exportSelectedWhales, formData, rulerData, manualCurveData, areaData, angleData, bodyConditionData, currentWhaleId]);
 
-  // Expose export function globally
   React.useEffect(() => {
     window.exportDataToCSV = exportDataToCSV;
-    console.log("Export function is now available at window.exportDataToCSV");
     
     return () => {
       delete window.exportDataToCSV;
-      console.log("Export function removed from window");
     };
   }, [exportDataToCSV]);
 
-  // Whale selection modal component
+  // whale selection modal component
   const WhaleSelectionModal = () => (
     <div style={{
       position: 'fixed',
@@ -778,7 +729,6 @@ export default function Data({
 
   const format = (value) => (value !== undefined && value !== null && value !== "" ? value : "None")
 
-  // Define styles with improved contrast
   const headingStyle = {
     color: "#222222"
   };
