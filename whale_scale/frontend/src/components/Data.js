@@ -3,7 +3,7 @@
 // Purpose: This React component displays all collected whale measurement data, including form inputs, curve lengths, area and angle metrics, and calculated body condition indices. 
 // It also provides a CSV export feature that combines all available data into a downloadable report.
 // The component makes the export function globally accessible via `window.exportDataToCSV` for triggering from other components like Sidebar.
-// UPDATED: Enhanced export with horizontal format and whale selection functionality
+// UPDATED: Enhanced export with horizontal format and whale selection functionality 
 
 import "./Data.css"
 import React, { useCallback, useState } from "react"
