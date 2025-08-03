@@ -1,5 +1,6 @@
 // File: sidebar.js
-// FIXED: Proper auto-scrape control with checkboxes that actually work - NO INFINITE LOOPS
+// Authors: Alan Qiao, August Hao, Ciaran Burr
+// Purpose: This component renders the interactive sidebar UI in WhaleScale, managing the passing/updating of data
 
 "use client";
 import React, { useState, useEffect } from "react";
@@ -17,37 +18,36 @@ export default function Sidebar({
   isExtractingMetadata, 
   onShowSavedData, 
   currentWhaleId,
-  autoScrapeSettings,      // NEW: Receive from App.js
-  setAutoScrapeSettings    // NEW: Receive from App.js
+  autoScrapeSettings,
+  setAutoScrapeSettings 
 }) {
   const [error, setError] = useState("");
   const [inputConflict, setInputConflict] = useState(false);
   const [user, setUser] = useState(null);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   
-  // Use the settings from App.js if provided, otherwise use local state
+  // use the settings from App.js if provided, otherwise use local state
   const [localAutoScrapeSettings, setLocalAutoScrapeSettings] = useState({
-    altitude: true,           // DEFAULT: auto-scrape ENABLED
-    focalLength: true,        // DEFAULT: auto-scrape ENABLED
-    imageWidth: true,         // DEFAULT: auto-scrape ENABLED
-    imageHeight: true,        // DEFAULT: auto-scrape ENABLED
-    fov: true,               // DEFAULT: auto-scrape ENABLED
-    sensorWidth: true,       // DEFAULT: auto-scrape ENABLED
-    altitudeOffset: true     // DEFAULT: auto-scrape ENABLED
+    altitude: true,
+    focalLength: true,
+    imageWidth: true,
+    imageHeight: true,
+    fov: true,
+    sensorWidth: true,
+    altitudeOffset: true
   });
 
   const currentAutoScrapeSettings = autoScrapeSettings || localAutoScrapeSettings;
 
-  // Check authentication status on component mount
+  // check authentication status on component mount
   useEffect(() => {
     checkAuthStatus();
   }, []);
 
-  // Listen for auth state changes from other components
+  // listen for auth state changes from other components
   useEffect(() => {
     const handleAuthStateChange = (event) => {
       const { user: newUser, isAuthenticated } = event.detail;
-      console.log('Sidebar received auth state change:', { newUser, isAuthenticated });
       setUser(isAuthenticated ? newUser : null);
     };
 
@@ -57,55 +57,49 @@ export default function Sidebar({
     };
   }, []);
 
-  // Add state to track initial metadata load
+  // add state to track initial metadata load
   const [hasInitialMetadataLoaded, setHasInitialMetadataLoaded] = useState(false);
 
-  // Reset when a new image is uploaded (detect by checking if isExtractingMetadata goes from true to false)
+  // reset when a new image is uploaded
   const [wasExtractingMetadata, setWasExtractingMetadata] = useState(false);
   
   useEffect(() => {
     if (wasExtractingMetadata && !isExtractingMetadata) {
-      // Image extraction just finished - this is a new image
-      console.log("New image detected - resetting auto-scrape flags");
       setHasInitialMetadataLoaded(false);
     }
     setWasExtractingMetadata(isExtractingMetadata);
   }, [isExtractingMetadata]);
 
-  // FIXED: Auto-scrape when metadata loads - NO INFINITE LOOP
+  // auto-scrape batch when metadata loads
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       if (!hasInitialMetadataLoaded) {
-        console.log("Initial metadata load - auto-scraping (batched)");
         setHasInitialMetadataLoaded(true);
         
-        // BATCH all auto-scrape updates to prevent multiple re-renders
         const updates = {};
         Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
           if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
-            console.log(`Batching auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
             updates[fieldName] = metadata[fieldName];
           }
         });
         
-        // Apply all updates at once with a small delay for better performance
+        // apply all updates at once with a small delay for better performance
         if (Object.keys(updates).length > 0) {
           setTimeout(() => {
             if (onBatchInputChange) {
               onBatchInputChange(updates);
             } else {
-              // Fallback to individual updates if batch function not available
               Object.entries(updates).forEach(([fieldName, value]) => {
                 onInputChange(fieldName, value);
               });
             }
-          }, 50); // Small delay makes it feel snappier
+          }, 50);
         }
       }
     }
   }, [metadata, hasInitialMetadataLoaded, isExtractingMetadata]);
 
-  // Function to check if user is authenticated
+  // function to check if user is authenticated
   const checkAuthStatus = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/accounts/api/user/`, {
@@ -130,7 +124,7 @@ export default function Sidebar({
     }
   };
 
-  // Handle saved data button click
+  // handle saved data button click
   const handleSavedDataClick = () => {
     if (user) {
       onShowSavedData();
@@ -139,12 +133,12 @@ export default function Sidebar({
     }
   };
 
-  // Close login prompt and redirect to login
+  // close login prompt and redirect to login
   const handleLoginPromptClose = () => {
     setShowLoginPrompt(false);
   };
 
-  // Function to handle image upload from Sidebar
+  // function to handle image upload from Sidebar
   const handleImageUpload = (event) => {
     const file = event.target.files[0];
     if (file) {
@@ -153,31 +147,24 @@ export default function Sidebar({
     }
   };
 
-  // Function to handle input changes
+  // function to handle input changes
   const handleChange = (name, value) => {
     onInputChange(name, value);
     setInputConflict(false);
   };
 
-  // FIXED: Function to handle auto-scrape checkbox changes with immediate effect - NO LOOPS
-  const handleAutoScrapeChange = (fieldName, enabled) => {
-    console.log(`Auto-scrape checkbox changed for ${fieldName}: ${enabled}`);
-    
-    // Update the settings (use App.js setter if provided, otherwise local)
+  const handleAutoScrapeChange = (fieldName, enabled) => {    
     const updateSettings = setAutoScrapeSettings || setLocalAutoScrapeSettings;
     updateSettings(prev => ({
       ...prev,
       [fieldName]: enabled
     }));
     
-    // IMMEDIATE EFFECT: If enabling and metadata exists, auto-fill right now
     if (enabled && metadata && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
-      console.log(`Immediately applying auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
       onInputChange(fieldName, metadata[fieldName]);
     }
   };
 
-  // Function to clear whale name
   const handleClearWhaleName = () => {
     handleChange("whaleName", "");
   };
@@ -223,13 +210,10 @@ export default function Sidebar({
   };
   
   const handleExport = () => {
-    console.log("Export button clicked");
     
     if (typeof window.exportDataToCSV === 'function') {
-      console.log("Export function found, executing...");
       try {
         window.exportDataToCSV();
-        console.log("Export function executed successfully");
       } catch (err) {
         console.error("Error during export:", err);
         setError(`❌ Export error: ${err.message}`);
@@ -240,13 +224,12 @@ export default function Sidebar({
     }
   };
 
-  // Define a style for labels to ensure proper contrast
   const labelStyle = {
     color: "#FFFFFF",
     fontWeight: "bold"
   };
 
-  // Function to render inputs with optional checkbox
+  // function to render inputs with optional checkbox
   const renderInput = (label, name, disabled = false, hasAutoScrape = false) => (
     <div className="input-group">
       <label htmlFor={`input-${name}`} style={labelStyle}>{label}</label>
@@ -261,7 +244,7 @@ export default function Sidebar({
       />
       <span id={`${name}-help`} className="sr-only">Enter the {label.toLowerCase()}</span>
       
-      {/* Auto-scrape checkbox */}
+      {/* auto-scrape checkbox */}
       {hasAutoScrape && (
         <div style={{ fontSize: '11px', marginTop: '3px', color: '#ffffff' }}>
           <input
@@ -292,7 +275,7 @@ export default function Sidebar({
         <p id="upload-help" className="sr-only">Choose an image to upload for processing.</p>
       </div>
 
-      {/* Whale name input */}
+      {/* whale name input */}
       <div className="input-group">
         <label htmlFor="whale-name" style={labelStyle}>
           Whale Name
@@ -359,7 +342,7 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Loading message */}
+      {/* loading message */}
       {isExtractingMetadata && (
         <div style={{ 
           padding: "10px", 
@@ -375,7 +358,7 @@ export default function Sidebar({
         </div>
       )}
 
-      {/* All inputs with auto-scrape checkboxes */}
+      {/* all inputs with auto-scrape checkboxes */}
       {renderInput("Altitude (m)", "altitude", false, true)}
       {renderInput("Altitude Offset (m)", "altitudeOffset", false, true)}
       {renderInput("Image Width (px)", "imageWidth", false, true)}
@@ -384,7 +367,7 @@ export default function Sidebar({
       {renderInput("Field of View (°)", "fov", false, true)}
       {renderInput("Sensor Width (mm)", "sensorWidth", false, true)}
 
-      {/* Width segments */}
+      {/* width segments */}
       <div className="input-group">
         <label htmlFor="width-segments" style={labelStyle}>
           # Width Segments <span aria-hidden="true">⚠️</span>
@@ -403,7 +386,7 @@ export default function Sidebar({
         <span id="width-segments-help" className="sr-only">Enter the number of width segments. This field is required.</span>
       </div>
 
-      {/* Color inputs */}
+      {/* color inputs */}
       <div className="input-group">
         <label htmlFor="crosshair-size" style={labelStyle}>Crosshair Size</label>
         <input
@@ -450,7 +433,7 @@ export default function Sidebar({
         />
       </div>
 
-      {/* Error and submit */}
+      {/* error and submit */}
       {inputConflict && (
         <p style={{ color: "#cc7000", fontWeight: "bold" }} role="alert">
           ⚠️ Your input does not match extracted metadata.
@@ -506,7 +489,7 @@ export default function Sidebar({
         📁 {user ? "View Saved Data" : "View Saved Data (Login Required)"}
       </button>
 
-      {/* Login modal */}
+      {/* login modal */}
       {showLoginPrompt && (
         <div style={{
           position: "fixed",
