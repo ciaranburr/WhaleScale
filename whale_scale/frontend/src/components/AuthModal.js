@@ -16,7 +16,7 @@
 import React, { useState, useEffect } from 'react'
 import './AuthModal.css'
 
-// Utility function to get CSRF token from cookies
+// get csrf from cooki
 function getCookie(name) {
   let cookieValue = null;
   if (document.cookie && document.cookie !== '') {
@@ -32,13 +32,12 @@ function getCookie(name) {
   return cookieValue;
 }
 
-// Email validation function
+// check email valid
 function isValidEmail(email) {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
 }
 
-// Use window.location.origin to determine the base URL dynamically
 const API_BASE_URL = window.location.origin;
 
 const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
@@ -51,27 +50,26 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   
-  // Add this new fetchCsrfToken function
+  // fetch csrftoken function
   const fetchCsrfToken = async () => {
     try {
       await fetch(`${API_BASE_URL}/accounts/api/csrf/`, {
         method: 'GET',
         credentials: 'include',
       });
-      console.log('CSRF token cookie requested');
     } catch (error) {
       console.error('Error fetching CSRF token:', error);
     }
   };
   
-  // Add this useEffect hook to fetch CSRF token when modal opens
+  // fetch CSRF token when modal opens
   useEffect(() => {
     if (isOpen) {
       fetchCsrfToken();
     }
   }, [isOpen]);
 
-  // Reset form when switching between login/signup
+  // reset form
   useEffect(() => {
     setError('');
     setUsername('');
@@ -81,11 +79,10 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     setUsageReason('');
   }, [isLogin]);
 
-  // Trap focus within the modal when it's open
   useEffect(() => {
     if (!isOpen) return;
 
-    // Handle Escape key to close modal
+    // escape closes modal
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         onClose();
@@ -101,7 +98,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     setError('')
     setIsSubmitting(true)
 
-    // Client-side validation
+    // client-side validation
     if (!isLogin) {
       if (!email || !isValidEmail(email)) {
         setError('Please enter a valid email address');
@@ -114,10 +111,6 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       const csrftoken = getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken');
       const url = isLogin ? '/accounts/api/login/' : '/accounts/api/signup/'
       
-      console.log('Making auth request to:', `${API_BASE_URL}${url}`);
-      console.log('CSRF Token:', csrftoken);
-      
-      // Prepare payload based on login vs signup
       const payload = {
         username,
         password
@@ -128,9 +121,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
         payload.location = location;
         payload.usage_reason = usageReason;
       }
-      
-      console.log('Request payload:', JSON.stringify(payload));
-      
+            
       const response = await fetch(`${API_BASE_URL}${url}`, {
         method: 'POST',
         headers: {
@@ -140,17 +131,13 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
         credentials: 'include',
         body: JSON.stringify(payload)
       });
-      
-      console.log('Response status:', response.status);
-      console.log('Response headers:', Object.fromEntries([...response.headers]));
 
-      // Try to parse response as JSON
+      // parse response as JSON
       let data;
       const contentType = response.headers.get('content-type');
       
       if (contentType && contentType.includes('application/json')) {
         data = await response.json();
-        console.log('Response data:', data);
       } else {
         const textResponse = await response.text();
         console.error('Non-JSON response:', textResponse);
@@ -158,7 +145,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
       }
 
       if (response.ok) {
-        // Check if there's a redirect URL and use it
+        // if there's a redirect URL use it
         if (data.redirect_url) {
           window.location.href = data.redirect_url;
         } else {
@@ -176,7 +163,7 @@ const AuthModal = ({ isOpen, onClose, onAuthSuccess }) => {
     }
   }
 
-  // Style definitions with enhanced contrast
+  // styles
   const styles = {
     modalTitle: {
       color: '#222222',
