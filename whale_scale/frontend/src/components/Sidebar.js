@@ -13,6 +13,7 @@ export default function Sidebar({
   onImageUpload, 
   onSubmit, 
   onInputChange, 
+  onBatchInputChange,
   isExtractingMetadata, 
   onShowSavedData, 
   currentWhaleId,
@@ -75,25 +76,34 @@ export default function Sidebar({
   useEffect(() => {
     if (metadata && Object.keys(metadata).length > 0 && !isExtractingMetadata) {
       if (!hasInitialMetadataLoaded) {
-        // FIRST TIME: Mark loaded AND auto-scrape based on default checkbox states
-        console.log("Initial metadata load - auto-scraping based on default checkbox settings");
+        console.log("Initial metadata load - auto-scraping (batched)");
         setHasInitialMetadataLoaded(true);
         
-        // Auto-scrape on first load based on current settings
+        // BATCH all auto-scrape updates to prevent multiple re-renders
+        const updates = {};
         Object.entries(currentAutoScrapeSettings).forEach(([fieldName, shouldAutoScrape]) => {
           if (shouldAutoScrape && metadata[fieldName] !== undefined && metadata[fieldName] !== "") {
-            console.log(`Auto-scraping ${fieldName}: ${metadata[fieldName]} (checkbox enabled by default: ${shouldAutoScrape})`);
-            
-            // FIXED: Always auto-fill when checkbox is enabled and we have metadata
-            onInputChange(fieldName, metadata[fieldName]);
-          } else if (!shouldAutoScrape && metadata[fieldName] !== undefined) {
-            console.log(`Skipping auto-scrape for ${fieldName} (checkbox disabled)`);
+            console.log(`Batching auto-scrape for ${fieldName}: ${metadata[fieldName]}`);
+            updates[fieldName] = metadata[fieldName];
           }
         });
+        
+        // Apply all updates at once with a small delay for better performance
+        if (Object.keys(updates).length > 0) {
+          setTimeout(() => {
+            if (onBatchInputChange) {
+              onBatchInputChange(updates);
+            } else {
+              // Fallback to individual updates if batch function not available
+              Object.entries(updates).forEach(([fieldName, value]) => {
+                onInputChange(fieldName, value);
+              });
+            }
+          }, 50); // Small delay makes it feel snappier
+        }
       }
-      // REMOVED: The subsequent auto-scraping logic that was causing the infinite loop
     }
-  }, [metadata, hasInitialMetadataLoaded]); // REMOVED: currentAutoScrapeSettings from dependencies
+  }, [metadata, hasInitialMetadataLoaded, isExtractingMetadata]);
 
   // Function to check if user is authenticated
   const checkAuthStatus = async () => {

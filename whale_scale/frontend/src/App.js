@@ -264,6 +264,36 @@ export default function App() {
     }
   }
 
+  const handleBatchInputChange = (updates) => {
+    console.log("Applying batch input changes:", updates);
+    
+    setFormData(prev => ({
+      ...prev,
+      ...updates
+    }));
+    
+    // Update metadata for relevant fields
+    const metadataFields = ["focalLength", "altitude", "altitudeOffset", "imageWidth", "imageHeight", "fov", "sensorWidth"];
+    const metadataUpdates = {};
+    Object.entries(updates).forEach(([key, value]) => {
+      if (metadataFields.includes(key)) {
+        metadataUpdates[key] = value;
+      }
+    });
+    
+    if (Object.keys(metadataUpdates).length > 0) {
+      setMetadata(prev => ({
+        ...prev,
+        ...metadataUpdates
+      }));
+    }
+    
+    // Handle widthSegments
+    if (updates.widthSegments !== undefined) {
+      setWidthSegments(updates.widthSegments !== "" ? Number.parseInt(updates.widthSegments) : null);
+    }
+  };
+
   // FIXED: Updated handleImageUpload to properly handle whale name persistence
   const handleImageUpload = async (file) => {
     if (file) {
@@ -1135,6 +1165,7 @@ const handleVolumeCalculation = async () => {
         onImageUpload={handleImageUpload} 
         onSubmit={handleSubmit}
         onInputChange={handleInputChange}
+        onBatchInputChange={handleBatchInputChange}
         isExtractingMetadata={isExtractingMetadata}
         onShowSavedData={() => setSavedDataVisible(true)}
         currentWhaleId={currentWhaleId}
