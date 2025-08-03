@@ -101,8 +101,7 @@ export default function ImageViewer({
         })
       }
 
-      // FIXED: Don't clear tool for straight ruler - let user interact with crosshairs
-      // setActiveTool(null)
+      setWaitingForCrosshairs(true)
     }
   }, [points])
 
@@ -238,8 +237,9 @@ export default function ImageViewer({
 
   const handleCanvasClick = (e) => {
     // FIXED: Don't handle ruler clicks if we're waiting for crosshair interaction
-    if (activeTool !== "ruler" || waitingForCrosshairs) return
-
+    if (activeTool !== "ruler") return;
+    // If we have crosshairs and are waiting, don't place new points
+    if (waitingForCrosshairs && crosshairs.length > 0) return;
     const canvas = canvasRef.current
     const rect = canvas.getBoundingClientRect()
     const scaleX = canvas.width / rect.width
@@ -275,6 +275,7 @@ export default function ImageViewer({
         setMainLine(null)
         setSegmentLines([])
         setCrosshairs([])
+        setWaitingForCrosshairs(false)
       } else {
         setPoints((prev) => [...prev, { x, y }])
       }
