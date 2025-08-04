@@ -264,7 +264,6 @@ LOGGING = {
     },
 }
 
-# SECURITY FIX: Remove debug logging in production
 if ENV != 'prod':
     import logging
     logging.basicConfig(level=logging.DEBUG)
