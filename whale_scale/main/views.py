@@ -51,7 +51,6 @@ from MMI_CODEX.xcertainty.util.extract_summaries import extract_summaries
 from django.views.decorators.csrf import csrf_protect
 from django.core.files.uploadedfile import UploadedFile
 from django.core.exceptions import ValidationError
-from django_ratelimit.decorators import ratelimit
 import mimetypes
 
 from pathlib import Path
@@ -101,7 +100,6 @@ class MorphoMetrix(View):
         else:
             return JsonResponse({"error": "Invalid function name"}, status=400)
 
-    @ratelimit(key='ip', rate='50/h', method='POST')
     def save_measurement(self, request):
         """Save a measurement to the database with improved error handling and ruler grouping"""
         logger = logging.getLogger(__name__)
@@ -890,7 +888,6 @@ class CollatriX(View):
         
         return session_key
     
-    @ratelimit(key='ip', rate='100/h', method='POST')
     def extract_metadata(self, request):
         """
         Extracts metadata from an uploaded image and saves to database.
