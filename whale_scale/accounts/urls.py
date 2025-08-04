@@ -1,5 +1,3 @@
-# UPDATE your accounts/urls.py to include these new routes:
-
 """
 WhaleScale URL Configuration - Authentication Routes
 ===================================================
@@ -24,7 +22,8 @@ urlpatterns = [
     path('api/login/', views.login_api, name='login_api'),
     path('api/signup/', views.signup_api, name='signup_api'),
     path('api/logout/', views.logout_api, name='logout_api'),
-    path('api/user/', views.check_auth, name='check_auth'),
+    path('api/user/', views.user_api, name='user_api'),  # FIXED: This is what TopBar.js calls
+    path('api/check/', views.check_auth, name='check_auth'),  # Alternative auth check endpoint
     path('api/csrf/', views.get_csrf_token, name='csrf_token'),
     
     # Custom admin routes
@@ -34,8 +33,6 @@ urlpatterns = [
     # Whale data management routes
     path('admin/user-whales/', views.get_user_whale_data, name='get_user_whale_data'),
     path('admin/delete-whale/', views.delete_whale_data, name='delete_whale_data'),
-    
-    # ADD these two lines:
     path('admin/whale-details/', views.get_whale_details, name='get_whale_details'),
     path('admin/delete-measurement/', views.delete_measurement_admin, name='delete_measurement_admin'),
 ]

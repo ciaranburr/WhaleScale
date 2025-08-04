@@ -215,6 +215,32 @@ def check_auth(request):
     except Exception as e:
         logger.exception(f"Auth check error: {str(e)}")
         return JsonResponse({'error': 'Server error', 'details': str(e)}, status=500)
+
+# FIXED: Add the missing user endpoint that TopBar.js is looking for
+@require_http_methods(["GET"])
+@ensure_csrf_cookie 
+def user_api(request):
+    """
+    User info endpoint for authentication checks.
+    This is what TopBar.js calls to check current user status.
+    """
+    try:
+        logger.debug("User API request received")
+        
+        if request.user.is_authenticated:
+            logger.info(f"User API: User {request.user.username} is authenticated")
+            return JsonResponse({
+                'id': request.user.id,
+                'username': request.user.username,
+                'email': request.user.email,
+                'is_superuser': request.user.is_superuser,
+            })
+        else:
+            logger.debug("User API: No authenticated user")
+            return JsonResponse({'error': 'Not authenticated'}, status=401)
+    except Exception as e:
+        logger.exception(f"User API error: {str(e)}")
+        return JsonResponse({'error': 'Server error', 'details': str(e)}, status=500)
     
 @require_http_methods(["GET"])
 @ensure_csrf_cookie
