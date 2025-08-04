@@ -8,7 +8,6 @@ Purpose:
 
 Author: 
     Ciaran Burr
-
 License:
     MIT
 """
