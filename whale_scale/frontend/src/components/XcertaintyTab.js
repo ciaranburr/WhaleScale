@@ -1,4 +1,6 @@
-// XcertaintyTab.js - FIXED: Backend parameter compatibility & using YOUR real measurements
+// File: XcertaintyTab.js
+// Author: Ciaran Burr
+// Purpose: Component for Xcertainty uncertainty analysis using real whale measurements
 
 import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';
@@ -17,7 +19,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
   const [existingAnalyses, setExistingAnalyses] = useState([]);
   const [showSamples, setShowSamples] = useState(false);
   
-  // State for measurement selection
+  // state for measurement selection
   const [savedImages, setSavedImages] = useState([]);
   const [whaleGroups, setWhaleGroups] = useState({});
   const [selectedWhaleId, setSelectedWhaleId] = useState(null);
@@ -28,7 +30,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
   const [allMeasurements, setAllMeasurements] = useState([]);
   const [selectionMode, setSelectionMode] = useState('single_whale');
 
-  // Analysis type descriptions
+  // analysis type descriptions
   const analysisTypeInfo = {
     independent_length: {
       title: "Independent Length",
@@ -92,7 +94,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         await loadAllMeasurements(data.images || []);
       }
     } catch (err) {
-      console.error('Error fetching saved images:', err);
+      // handle error silently
     }
   };
 
@@ -130,7 +132,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
             allMeasurements.push(...filteredMeasurements);
           }
         } catch (err) {
-          console.error(`Error fetching measurements for image ${image.id}:`, err);
+          // handle error silently
         }
       }
       
@@ -138,7 +140,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       setAllMeasurements(allMeasurements);
       
     } catch (err) {
-      console.error('Error loading all measurements:', err);
+      // handle error silently
     }
   };
 
@@ -284,7 +286,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       });
       
       if (whaleImages.length === 0) {
-        console.log(`No images found for whale ${whaleId}`);
         setAvailableMeasurements([]);
         setSelectedMeasurements([]);
         return;
@@ -314,11 +315,9 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
             allMeasurements.push(...filteredMeasurements);
           }
         } catch (err) {
-          console.error(`Error fetching measurements for image ${image.id}:`, err);
+          // handle error silently
         }
       }
-      
-      console.log(`Found ${allMeasurements.length} measurements for whale ${whaleId} (${whaleImages.length} images)`);
       
       allMeasurements.sort((a, b) => new Date(a.created_date) - new Date(b.created_date));
       
@@ -326,7 +325,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       setSelectedMeasurements(allMeasurements.map(m => m.id));
       
     } catch (err) {
-      console.error('Error loading measurements for whale:', err);
       setError('Failed to load measurements for selected whale: ' + err.message);
     } finally {
       setLoadingMeasurements(false);
@@ -344,7 +342,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         setExistingAnalyses(data.analyses);
       }
     } catch (err) {
-      console.error('Error fetching analyses:', err);
+      // handle error silently
     }
   };
 
@@ -368,9 +366,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       throw new Error('No valid measurements found');
     }
 
-    console.log('🐋 PREPARING YOUR ACTUAL WHALE MEASUREMENTS:');
-    console.log(`📊 Processing ${selectedMeasurementData.length} real measurements`);
-
     const observations = [];
     
     selectedMeasurementData.forEach((measurement, index) => {
@@ -378,15 +373,8 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       
       let measurementValue = measurement.scaled_dimension;
       if (!measurementValue || measurementValue <= 0) {
-        console.warn(`Invalid measurement value for measurement ${measurement.id}: ${measurementValue}`);
         return;
       }
-
-      console.log(`🔍 Processing measurement ${measurement.id}:`, {
-        scaled_dimension: measurementValue,
-        type: measurement.measurement_type,
-        whale: measurement.whale_id || selectedWhaleId
-      });
 
       const metadata = measurement.metadata || measurement.measurement_metadata || {};
       const parsedMetadata = typeof metadata === 'string' ? JSON.parse(metadata) : metadata;
@@ -396,10 +384,8 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       const altitude = Number(parsedMetadata.altitude || 41.1);
       const pixelDimension = Number(parsedMetadata.pixel_dimension || 0.0026211757797421596);
       
-      // 🎯 CRITICAL: Convert meters back to pixel count for Xcertainty
+      // convert meters back to pixel count for Xcertainty
       const pixelCount = measurementValue / pixelDimension;
-      
-      console.log(`✅ Converting ${measurementValue}m to ${pixelCount} pixels using dimension ${pixelDimension}`);
 
       let measurementType = 'TL';
       if (measurement.measurement_type === 'ruler_complete' || 
@@ -425,16 +411,12 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         Laser: null
       };
       
-      console.log(`📏 Created observation for ${subjectId}:`, observation);
-      
       observations.push(observation);
     });
 
     if (observations.length === 0) {
       throw new Error('No valid observations could be created from selected measurements');
     }
-
-    console.log(`🎉 SUCCESS: Created ${observations.length} observations from YOUR whale measurements!`);
     
     return observations;
   };
@@ -449,11 +431,9 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
     setError('');
 
     try {
-      console.log('🚀 STARTING XCERTAINTY ANALYSIS WITH YOUR REAL DATA...');
-      
       const observations = prepareObservationData();
       
-      // 🔧 CRITICAL FIX: Extract pixel dimension from the first measurement
+      // extract pixel dimension from the first measurement
       let firstMeasurement;
       if (selectionMode === 'multi_whale') {
         firstMeasurement = allMeasurements.find(m => selectedMeasurements.includes(m.id));
@@ -464,10 +444,8 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       const firstMetadata = firstMeasurement?.metadata || firstMeasurement?.measurement_metadata || {};
       const parsedFirstMetadata = typeof firstMetadata === 'string' ? JSON.parse(firstMetadata) : firstMetadata;
       const pixelDimension = parsedFirstMetadata.pixel_dimension || 0.0026211757797421596;
-      
-      console.log('📐 Using pixel dimension:', pixelDimension);
 
-      // STEP 1: Parse observations
+      // parse observations
       const parsePayload = {
         observations: observations,
         subject_col: 'Subject',
@@ -481,8 +459,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         uas_col: 'UAS',
         timepoint_col: 'Timepoint'
       };
-
-      console.log('📤 Sending parse request with YOUR data:', parsePayload);
 
       const parseResponse = await fetch('/api/xcertainty/parse_observations/', {
         method: 'POST',
@@ -505,13 +481,11 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       let parsedData;
       try {
         parsedData = JSON.parse(cleanedResponseText);
-        console.log('✅ Parse successful:', parsedData);
       } catch (jsonError) {
-        console.error('JSON parse error:', jsonError);
         throw new Error('Invalid JSON response from server');
       }
 
-      // STEP 2: Set up priors
+      // set up priors
       const priors = {
         altimeter_bias: {
           'Barometer': { mean: 0.0, sd: 1.0 },
@@ -530,9 +504,8 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         object_lengths: observations.map(() => [1907, 9536])
       };
 
-      // 🔧 CRITICAL FIX: Use 'data' parameter instead of 'parsed_data'
       const analysisPayload = {
-        data: parsedData,  // ✅ FIXED: Backend expects 'data' not 'parsed_data'
+        data: parsedData,
         priors: priors,
         pixel_dimension: pixelDimension, 
         include_samples: showSamples,
@@ -549,8 +522,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
           AgeType: 'estimated'
         }));
       }
-
-      console.log('📤 Sending analysis request:', analysisPayload);
 
       const analysisResponse = await fetch(`/api/xcertainty/${analysisType}/`, {
         method: 'POST',
@@ -569,9 +540,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         let result;
         try {
           result = JSON.parse(cleanedAnalysisText);
-          console.log('🎉 Analysis completed successfully with YOUR whale data:', result);
         } catch (jsonError) {
-          console.error('Analysis JSON parse error:', jsonError);
           throw new Error('Invalid JSON response from analysis endpoint');
         }
         
@@ -580,7 +549,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         setError(''); 
       } else {
         const errorResponseText = await analysisResponse.text();
-        console.error('Analysis failed:', analysisResponse.status, errorResponseText);
         
         let errorData;
         try {
@@ -592,7 +560,6 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
         throw new Error(errorData.error || `Analysis failed with status ${analysisResponse.status}`);
       }
     } catch (err) {
-      console.error('❌ Analysis error:', err);
       setError('Failed to run analysis: ' + err.message);
     } finally {
       setLoading(false);
@@ -657,7 +624,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       <h2>🔬 Xcertainty - Analyzing YOUR Real Whale Measurements</h2>
       
       <div className="xcertainty-content">
-        {/* Current selection display */}
+        {/* current selection display */}
         <div className="measurement-selection-section">
           <h3>🐋 Your Whale Data Selection</h3>
           
@@ -706,7 +673,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
           </div>
         </div>
 
-        {/* Analysis Configuration */}
+        {/* analysis configuration */}
         <div className="analysis-config">
           <h3>Analysis Configuration</h3>
           
@@ -726,7 +693,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
             </label>
           </div>
 
-          {/* Analysis Type Information Card */}
+          {/* analysis type information card */}
           <div className="analysis-info-card" style={{
             border: '2px solid #e0e0e0',
             borderRadius: '8px',
@@ -873,7 +840,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
           )}
         </div>
 
-        {/* Results display */}
+        {/* results display */}
         {results && (
           <XcertaintyResultsDisplay 
             results={results}
@@ -884,7 +851,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
           />
         )}
 
-        {/* Measurement Selector Modal */}
+        {/* measurement selector modal */}
         {showMeasurementSelector && (
           <div className="measurement-selector-modal" style={{
             position: 'fixed',
@@ -931,7 +898,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
               </div>
 
               {selectionMode === 'single_whale' ? (
-                // SINGLE WHALE MODE
+                // single whale mode
                 <>
                   <div className="whale-selection">
                     <h4>Select Whale:</h4>
@@ -951,7 +918,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
                               border: selectedWhaleId === whaleId ? '2px solid #4CAF50' : '1px solid #ddd',
                               borderRadius: '4px',
                               background: selectedWhaleId === whaleId ? '#e8f5e8' : 'white',
-                              color: selectedWhaleId === whaleId ? '#2e7d32' : '#333333',  // ← ADD THIS LINE
+                              color: selectedWhaleId === whaleId ? '#2e7d32' : '#333333',
                               cursor: 'pointer'
                             }}
                           >
@@ -1008,7 +975,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
                                     padding: '10px',
                                     borderBottom: '1px solid #eee',
                                     background: isSelected ? '#e3f2fd' : 'white',
-                                    color: isSelected ? '#1565c0' : '#333333',  // ← ADD THIS LINE
+                                    color: isSelected ? '#1565c0' : '#333333',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center'
@@ -1064,7 +1031,7 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
                   )}
                 </>
               ) : (
-                // MULTI-WHALE MODE
+                // multi-whale mode
                 <div className="multi-whale-selection">
                   <h4>Select Measurements Across All Whales:</h4>
                   <p style={{ fontSize: '14px', color: '#666', marginBottom: '15px' }}>
