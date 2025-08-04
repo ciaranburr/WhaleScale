@@ -48,6 +48,12 @@ from MMI_CODEX.xcertainty.samplers.nondecreasing_length_sampler import nondecrea
 from MMI_CODEX.xcertainty.util.body_condition import body_condition
 from MMI_CODEX.xcertainty.util.extract_summaries import extract_summaries
 
+from django.views.decorators.csrf import csrf_protect
+from django.core.files.uploadedfile import UploadedFile
+from django.core.exceptions import ValidationError
+from django_ratelimit.decorators import ratelimit
+import mimetypes
+
 from pathlib import Path
 
 current_dir = Path(__file__).resolve().parent
@@ -57,10 +63,28 @@ if platform.system() == "Windows":
 else:
     exiftool_path = "exiftool"
 
+def validate_uploaded_file(uploaded_file):
+    """Validate uploaded files for security"""
+    if not isinstance(uploaded_file, UploadedFile):
+        raise ValidationError("Invalid file upload")
+    
+    # Check file size (limit to 50MB)
+    if uploaded_file.size > 50 * 1024 * 1024:
+        raise ValidationError("File too large")
+    
+    # Check MIME type
+    mime_type, _ = mimetypes.guess_type(uploaded_file.name)
+    allowed_types = ['image/jpeg', 'image/png', 'image/tiff', 'text/csv', 'application/gpx+xml']
+    
+    if mime_type not in allowed_types:
+        raise ValidationError(f"File type not allowed: {mime_type}")
+    
+    return True
+
 # -------------------------
 # MorphoMetriX API
 # -------------------------
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator(csrf_protect, name='dispatch')
 class MorphoMetrix(View):
     """API endpoints for photogrammetry measurement tasks using MorphoMetriX."""
 
@@ -77,6 +101,7 @@ class MorphoMetrix(View):
         else:
             return JsonResponse({"error": "Invalid function name"}, status=400)
 
+    @ratelimit(key='ip', rate='50/h', method='POST')
     def save_measurement(self, request):
         """Save a measurement to the database with improved error handling and ruler grouping"""
         logger = logging.getLogger(__name__)
@@ -417,7 +442,7 @@ class MorphoMetrix(View):
 # -------------------------
 # CollatriX Endpoints
 # -------------------------
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator(csrf_protect, name='dispatch')
 class CollatriX(View):
     """API endpoints for metadata extraction, EXIF processing, and collation."""
 
@@ -865,6 +890,7 @@ class CollatriX(View):
         
         return session_key
     
+    @ratelimit(key='ip', rate='100/h', method='POST')
     def extract_metadata(self, request):
         """
         Extracts metadata from an uploaded image and saves to database.
@@ -882,6 +908,12 @@ class CollatriX(View):
             return JsonResponse({"error": "No image file provided"}, status=400)
 
         uploaded_image = request.FILES['image']
+
+        try:
+            validate_uploaded_file(uploaded_image)
+        except ValidationError as e:
+            return JsonResponse({"error": str(e)}, status=400)
+
         image_path = default_storage.save(uploaded_image.name, uploaded_image)
         
         logger.info(f"Processing image: {uploaded_image.name}")
@@ -1530,7 +1562,7 @@ class CollatriX(View):
 # -------------------------
 # Xcertainty Endpoints
 # -------------------------
-@method_decorator(csrf_exempt, name='dispatch')
+@method_decorator(csrf_protect, name='dispatch')
 class Xcertainty(View):
     """API endpoints for Bayesian photogrammetric analysis using Xcertainty."""
 

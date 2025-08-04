@@ -7,13 +7,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - backend-network
+    # No ports exposed - database only accessible internally
       
   backend:
     build:
       context: ./whale_scale
       dockerfile: Dockerfile.prod
-    ports:
-      - "8000:8000"
+    # Remove direct port exposure - only accessible through nginx
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       POSTGRES_DB: ${POSTGRES_DB}
@@ -26,6 +28,9 @@ services:
       PROD_DEBUG: ${PROD_DEBUG}
       DEV_DEBUG: ${DEV_DEBUG}
       DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD}
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
     volumes:
       - static_volume:/app/static
       - media_volume:/app/media
@@ -33,7 +38,9 @@ services:
       - db
     expose:
       - "8000"
-    # Add this command to run migrations before starting the server
+    networks:
+      - frontend-network
+      - backend-network
     command: >
       bash -c "
         python manage.py makemigrations &&
@@ -70,6 +77,13 @@ services:
     depends_on:
       - backend
       - frontend
+    networks:
+      - frontend-network
+
+# Add network isolation
+networks:
+  frontend-network:
+  backend-network:
 
 volumes:
   static_volume:

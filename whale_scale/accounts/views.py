@@ -22,10 +22,13 @@ from django.db import transaction
 from .models import UserProfile
 import json
 import logging
+import os
 
 # ADD THESE NEW IMPORTS
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -59,8 +62,8 @@ def login_api(request):
             login(request, user)
             logger.info(f"User {username} logged in successfully")
             
-            # Determine redirect based on user type
-            if user.username == '@dmin' and user.is_superuser:
+            # SECURITY FIX: Don't check hardcoded username
+            if user.is_superuser:
                 redirect_url = '/accounts/admin/dashboard/'
             else:
                 redirect_url = '/'  # Regular users go to main app
@@ -94,7 +97,7 @@ def signup_api(request):
         # Extract all required fields
         username = data.get('username')
         password = data.get('password')
-        email = data.get('email')  # ADDED EMAIL
+        email = data.get('email')
         location = data.get('location')
         usage_reason = data.get('usage_reason')
         
@@ -108,6 +111,12 @@ def signup_api(request):
             logger.warning("Missing email")
             return JsonResponse({'error': 'Email is required'}, status=400)
         
+        # Validate email format
+        try:
+            validate_email(email)
+        except ValidationError:
+            return JsonResponse({'error': 'Invalid email format'}, status=400)
+        
         if not location:
             logger.warning("Missing location")
             return JsonResponse({'error': 'Location is required'}, status=400)
@@ -115,6 +124,9 @@ def signup_api(request):
         if not usage_reason:
             logger.warning("Missing usage reason")
             return JsonResponse({'error': 'Usage reason is required'}, status=400)
+        
+        # SECURITY FIX: Get admin username from environment
+        admin_username = os.environ.get('ADMIN_USERNAME', '@dmin')
         
         # Check if username already exists
         if User.objects.filter(username=username).exists():
@@ -126,8 +138,8 @@ def signup_api(request):
             logger.warning(f"Email {email} already exists")
             return JsonResponse({'error': 'Email already exists'}, status=400)
         
-        # Prevent @dmin username
-        if username == '@dmin':
+        # Prevent admin username
+        if username == admin_username:
             logger.warning(f"Attempted to create reserved username: {username}")
             return JsonResponse({'error': 'This username is reserved and cannot be used'}, status=400)
         
@@ -160,11 +172,6 @@ def logout_api(request):
     try:
         # Debug: Log the logout request
         logger.debug("Logout request received")
-        
-        # Check if user is admin before logout
-        is_admin_user = (request.user.is_authenticated and 
-                        request.user.username == '@dmin' and 
-                        request.user.is_superuser)
         
         logout(request)
         # Clear the entire session
@@ -223,8 +230,9 @@ def get_csrf_token(request):
 # ===========================
 
 def is_admin(user):
-    """Check if user is the specific admin user"""
-    return user.is_authenticated and user.username == '@dmin' and user.is_superuser
+    """Check if user is admin (environment-aware)"""
+    admin_username = os.environ.get('ADMIN_USERNAME', '@dmin')
+    return user.is_authenticated and user.username == admin_username and user.is_superuser
 
 @user_passes_test(is_admin, login_url='/')
 def custom_admin_dashboard(request):
@@ -310,8 +318,9 @@ def delete_user_admin(request):
         
         user = User.objects.get(id=user_id)
         
-        # Don't allow deleting the admin user
-        if user.username == '@dmin':
+        # SECURITY FIX: Don't allow deleting admin user (environment-aware)
+        admin_username = os.environ.get('ADMIN_USERNAME', '@dmin')
+        if user.username == admin_username:
             return JsonResponse({'error': 'Cannot delete admin user'}, status=400)
         
         username = user.username

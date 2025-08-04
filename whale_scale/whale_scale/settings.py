@@ -30,17 +30,8 @@ ENV = os.environ.get('ENVIRONMENT', 'dev')  # 'prod' or 'dev'
 
 DEBUG = os.environ.get(f'{ENV.upper()}_DEBUG', 'True') == 'True'
 
-# COMMENTED OUT: Environment variable approach for development
-# ALLOWED_HOSTS = os.environ.get(f'{ENV.upper()}_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
-
-# FIXED: Direct list for development testing
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1', 
-    'vcm-47955.vm.duke.edu',
-    'whale-scale.colab.duke.edu',
-    '0.0.0.0'
-]
+# SECURITY FIX: Use environment variables for allowed hosts
+ALLOWED_HOSTS = os.environ.get(f'{ENV.upper()}_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure1234')
 
@@ -61,6 +52,7 @@ INSTALLED_APPS = [
     "main",
     "accounts",  # Add this for authentication
     "corsheaders",  # Add this if you want to use CORS
+    "django_ratelimit",  # Rate limiting for security
 ]
 
 MIDDLEWARE = [
@@ -72,6 +64,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django_ratelimit.middleware.RatelimitMiddleware",  # Rate limiting middleware
 ]
 
 ROOT_URLCONF = "whale_scale.urls"
@@ -161,60 +154,58 @@ STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# FIXED: Added localhost:8080 for development testing
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",  # ADDED: For SSH tunnel testing
-    "https://dev-whale-scale.colab.duke.edu",  # Add your production domain
-    "https://whale-scale.colab.duke.edu",
-]
-CORS_ALLOW_CREDENTIALS = True  # Important for cookies/session auth
+# CORS settings - environment specific
+if ENV == 'prod':
+    CORS_ALLOWED_ORIGINS = [
+        "https://whale-scale.colab.duke.edu",
+    ]
+    CSRF_TRUSTED_ORIGINS = [
+        "https://whale-scale.colab.duke.edu",
+    ]
+else:
+    CORS_ALLOWED_ORIGINS = [
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+        "https://dev-whale-scale.colab.duke.edu",
+    ]
+    CSRF_TRUSTED_ORIGINS = [
+        'http://localhost:8080',
+        'http://127.0.0.1:8080',
+        "https://dev-whale-scale.colab.duke.edu",
+    ]
 
-# FIXED: Added localhost:8080 for development testing
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:8080',
-    'http://127.0.0.1:8080',  # ADDED: For SSH tunnel testing
-    "https://dev-whale-scale.colab.duke.edu",  # Add your production domain
-    "https://whale-scale.colab.duke.edu",
-]
+CORS_ALLOW_CREDENTIALS = True
 
-# ALL ADDED AS EXTRA 
-# Add these CSRF debug settings to your settings.py
-CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to read CSRF cookie
-CSRF_USE_SESSIONS = False     # Use cookies instead of sessions for CSRF
-CSRF_COOKIE_SAMESITE = 'Lax'  # Less strict for development
-CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'  # Better error messages
-# For debugging CSRF issues
-import logging
-logging.basicConfig(level=logging.DEBUG)
+# SECURITY FIX: Environment-specific security settings
+if ENV == 'prod':
+    # Production security settings
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
+else:
+    # Development settings - less restrictive
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
 
-# COMMENTED OUT: Environment-specific cookie settings to prevent conflicts
-# if ENV == 'dev':
-#     SESSION_COOKIE_NAME = 'dev_sessionid'
-#     CSRF_COOKIE_NAME = 'dev_csrftoken'
-#     if not DEBUG:  # Only set domain in production-like environment
-#         CSRF_COOKIE_DOMAIN = 'dev-whale-scale.colab.duke.edu'
-#         SESSION_COOKIE_DOMAIN = 'dev-whale-scale.colab.duke.edu'
-# else:
-#     SESSION_COOKIE_NAME = 'prod_sessionid'
-#     CSRF_COOKIE_NAME = 'prod_csrftoken'
-#     if not DEBUG:  # Only set domain in production environment
-#         CSRF_COOKIE_DOMAIN = 'whale-scale.colab.duke.edu'
-#         SESSION_COOKIE_DOMAIN = 'whale-scale.colab.duke.edu'
+# CSRF settings
+CSRF_COOKIE_HTTPONLY = False
+CSRF_USE_SESSIONS = False
+CSRF_COOKIE_SAMESITE = 'Lax'
+CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
 
 # Session settings
-SESSION_COOKIE_AGE = 3600  # 1 hour (you can keep this as is)
-SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # Add this to ensure session expires when browser closes
-
-# COMMENTED OUT: HTTPS requirement for development testing
-# SESSION_COOKIE_SECURE = True  # Set to True in production with HTTPS
-# FIXED: Allow HTTP for development testing
-SESSION_COOKIE_SECURE = False  # Set to False for HTTP development testing
-
-SESSION_COOKIE_HTTPONLY = True  # Add this to prevent JavaScript access to session cookie
-SESSION_COOKIE_SAMESITE = 'Lax'  # Add this for security
-SESSION_ENGINE = 'django.contrib.sessions.backends.db'  # Use database-backed sessions
-SESSION_COOKIE_PATH = '/'  # Add this to ensure the cookie applies to all paths
+SESSION_COOKIE_AGE = 3600
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+SESSION_COOKIE_PATH = '/'
 
 # Authentication settings
 LOGIN_REDIRECT_URL = '/'
@@ -223,3 +214,57 @@ LOGIN_URL = '/accounts/login/'
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024
+
+# Additional security settings
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# File upload security
+FILE_UPLOAD_PERMISSIONS = 0o644
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
+
+# Rate limiting settings
+RATELIMIT_ENABLE = True
+RATELIMIT_USE_CACHE = 'default'
+
+# Cache configuration for rate limiting
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+    }
+}
+
+# Logging configuration
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'file': {
+            'level': 'INFO',
+            'class': 'logging.FileHandler',
+            'filename': '/tmp/django.log' if ENV == 'prod' else 'django.log',
+        },
+        'console': {
+            'level': 'DEBUG',
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['file', 'console'] if ENV != 'prod' else ['file'],
+            'level': 'INFO',
+            'propagate': True,
+        },
+        'main': {
+            'handlers': ['file', 'console'] if ENV != 'prod' else ['file'], 
+            'level': 'INFO',
+            'propagate': True,
+        },
+    },
+}
+
+# SECURITY FIX: Remove debug logging in production
+if ENV != 'prod':
+    import logging
+    logging.basicConfig(level=logging.DEBUG)

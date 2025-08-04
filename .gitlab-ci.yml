@@ -1,5 +1,5 @@
 # This file defines the process taken by GitLab after a merge to a protected branch
-# Author: Jason Fitzpatrick
+# Author: Jason Fitzpatrick, Ciaran Burr
 
 image: docker:24.0.5
 
@@ -36,12 +36,14 @@ deploy-prod:
       export DEV_DEBUG='$DEV_DEBUG' &&
       export PROD_ALLOWED_HOSTS='$PROD_ALLOWED_HOSTS' &&
       export PROD_DEBUG='$PROD_DEBUG' &&
-      docker-compose -f docker-compose.prod.yml down -v && 
+      docker-compose -f docker-compose.prod.yml down -v &&
       docker-compose -f docker-compose.prod.yml up -d --build &&
       sleep 15 &&
       docker-compose -f docker-compose.prod.yml exec -T backend python manage.py makemigrations &&
       docker-compose -f docker-compose.prod.yml exec -T backend python manage.py migrate
       "
+  after_script:
+    - rm -f gitlab_vcm
 
 deploy-dev:
   stage: deploy
@@ -70,6 +72,8 @@ deploy-dev:
       export DEV_DEBUG='$DEV_DEBUG' &&
       export PROD_ALLOWED_HOSTS='$PROD_ALLOWED_HOSTS' &&
       export PROD_DEBUG='$PROD_DEBUG' &&
-      docker-compose -f docker-compose.dev.yml down -v && 
+      docker-compose -f docker-compose.dev.yml down -v &&
       docker-compose -f docker-compose.dev.yml up -d --build
       "
+  after_script:
+    - rm -f gitlab_vcm

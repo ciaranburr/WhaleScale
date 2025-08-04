@@ -8,14 +8,22 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
+# Create non-root user
+RUN groupadd -r appuser && useradd -r -g appuser appuser
+
 RUN apt-get update && apt-get install -y gcc libpq-dev libimage-exiftool-perl && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . .
 
-# Create static directory
+# Create static directory and set ownership
 RUN mkdir -p /app/static
+RUN chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER appuser
+
 RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000

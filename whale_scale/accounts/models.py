@@ -5,7 +5,7 @@ WhaleScale Authentication Models
 Purpose:
     Defines database models for the WhaleScale authentication system.
     Extends Django's User model with additional profile information.
-    Automatically creates a hardcoded superuser for admin access.
+    Automatically creates a superuser for admin access using environment variables.
 
 Author:
     Ciaran Burr
@@ -18,6 +18,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save, post_migrate
 from django.dispatch import receiver
+import os
 
 class UserProfile(models.Model):
     """
@@ -45,16 +46,24 @@ def create_user_profile(sender, instance, created, **kwargs):
     if created:
         UserProfile.objects.create(user=instance)
 
-# Signal to create hardcoded superuser after migrations
+# Signal to create superuser from environment variables after migrations
 @receiver(post_migrate)
-def create_hardcoded_superuser(sender, **kwargs):
+def create_superuser_from_env(sender, **kwargs):
     """
-    Automatically create the hardcoded superuser after migrations
+    Automatically create the superuser from environment variables after migrations
     """
-    if sender.name == 'accounts':  # Only run for the accounts app 
-        admin_username = "@dmin"
-        admin_password = "Wh@!eSc@leR0cks!"
-        admin_email = "admin@whalescale.local"
+    if sender.name == 'accounts':  # Only run for the accounts app
+        
+        # SECURITY FIX: Get admin credentials from environment variables
+        admin_username = os.environ.get('ADMIN_USERNAME')
+        admin_password = os.environ.get('ADMIN_PASSWORD') 
+        admin_email = os.environ.get('ADMIN_EMAIL')
+        
+        # Only create if all environment variables are set
+        if not all([admin_username, admin_password, admin_email]):
+            print("⚠️ Admin environment variables not set. Skipping superuser creation.")
+            print("   Required: ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_EMAIL")
+            return
         
         # Check if the superuser already exists
         if not User.objects.filter(username=admin_username).exists():
@@ -70,6 +79,6 @@ def create_hardcoded_superuser(sender, **kwargs):
             admin_user.profile.usage_reason = "System administrator for WhaleScale platform"
             admin_user.profile.save()
             
-            print(f"✅ Hardcoded superuser created: {admin_username}")
+            print(f"✅ Superuser created: {admin_username}")
         else:
             print(f"ℹ️ Superuser {admin_username} already exists")
