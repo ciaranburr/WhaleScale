@@ -1,11 +1,6 @@
-// File: Topbar.js
+// File: TopBar.js
 // Authors: Alan Qiao, August Hao, Ciaran Burr
-// Purpose: This component renders the global navigation bar for WhaleScale.
-// It manages tab switching (Measure, Xcertainty, About), authentication status (login/logout via Django backend),
-// and interaction with tool buttons (ruler, pencil, area, angle, help).
-// It also dynamically retrieves CSRF tokens and displays modals (AuthModal, HelpModal).
-// UPDATED: Added event listener for showing login modal from other components
-// FIXED: Dispatch auth change events to notify other components
+// Purpose: Component for global navigation bar managing tab switching, authentication, and tool interactions
 
 "use client"
 
@@ -14,7 +9,7 @@ import React, { useState, useEffect } from "react"
 import AuthModal from './AuthModal'
 import HelpModal from './HelpModal'
 
-// Utility function to get CSRF token from cookies
+// utility function to get CSRF token from cookies
 function getCookie(name) {
   let cookieValue = null;
   if (document.cookie && document.cookie !== '') {
@@ -30,7 +25,6 @@ function getCookie(name) {
   return cookieValue;
 }
 
-// Use window.location.origin to determine the base URL dynamically
 const API_BASE_URL = window.location.origin;
 
 export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveTool, sidebarSubmitted }) {
@@ -39,7 +33,7 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
   const [showHelp, setShowHelp] = useState(true)
   const [helpMode, setHelpMode] = useState("onboarding")
 
-  // Define high contrast tab styles
+  // define high contrast tab styles
   const tabStyle = {
     color: "#000000",
     fontWeight: "bold"
@@ -48,29 +42,28 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
   useEffect(() => {
     checkAuth()
     
-    // Add this function to fetch CSRF token when component mounts
+    // fetch CSRF token when component mounts
     const fetchCsrfToken = async () => {
       try {
         await fetch(`${API_BASE_URL}/accounts/api/csrf/`, {
           method: 'GET',
           credentials: 'include',
         });
-        console.log('CSRF token cookie requested in TopBar');
       } catch (error) {
-        console.error('Error fetching CSRF token:', error);
+        // handle error silently
       }
     };
     
     fetchCsrfToken();
 
-    // NEW: Listen for login modal events from other components
+    // listen for login modal events from other components
     const handleShowLoginModal = () => {
       setShowAuthModal(true);
     };
 
     window.addEventListener('showLoginModal', handleShowLoginModal);
 
-    // Cleanup event listener
+    // cleanup event listener
     return () => {
       window.removeEventListener('showLoginModal', handleShowLoginModal);
     };
@@ -78,37 +71,34 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
 
   const checkAuth = async () => {
     try {
-      console.log('Checking auth status at:', `${API_BASE_URL}/accounts/api/user/`);
       const response = await fetch(`${API_BASE_URL}/accounts/api/user/`, {
         credentials: 'include'
       })
       
-      // Handle non-JSON responses
+      // handle non-JSON responses
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
         const textResponse = await response.text();
-        console.error('Non-JSON response:', textResponse);
         throw new Error('Server responded with non-JSON content');
       }
       
       if (response.ok) {
         const data = await response.json()
         setUser(data)
-        // FIXED: Dispatch auth change event when user state changes
+        // dispatch auth change event when user state changes
         window.dispatchEvent(new CustomEvent('authStateChanged', { 
           detail: { user: data, isAuthenticated: true } 
         }));
       } else {
         setUser(null)
-        // FIXED: Dispatch auth change event when user is not authenticated
+        // dispatch auth change event when user is not authenticated
         window.dispatchEvent(new CustomEvent('authStateChanged', { 
           detail: { user: null, isAuthenticated: false } 
         }));
       }
     } catch (error) {
-      console.error('Auth check failed:', error)
       setUser(null)
-      // FIXED: Dispatch auth change event on error
+      // dispatch auth change event on error
       window.dispatchEvent(new CustomEvent('authStateChanged', { 
         detail: { user: null, isAuthenticated: false } 
       }));
@@ -117,10 +107,7 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
 
   const handleLogout = async () => {
     try {
-      // Try both possible cookie names (dev and standard)
       const csrftoken = getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken');
-      console.log('Logging out at:', `${API_BASE_URL}/accounts/api/logout/`);
-      console.log('CSRF Token:', csrftoken); // For debugging
       
       const response = await fetch(`${API_BASE_URL}/accounts/api/logout/`, {
         method: 'POST',
@@ -133,18 +120,16 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
       
       if (response.ok) {
         setUser(null)
-        // FIXED: Dispatch auth change event after logout
+        // dispatch auth change event after logout
         window.dispatchEvent(new CustomEvent('authStateChanged', { 
           detail: { user: null, isAuthenticated: false } 
         }));
         localStorage.clear()
         sessionStorage.clear()
         window.location.reload()
-      } else {
-        console.error('Logout failed: Server responded with error')
       }
     } catch (error) {
-      console.error('Logout failed:', error)
+      // handle error silently
     }
   }
 
@@ -183,21 +168,21 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
         </button>
       </div>
 
-      {/* Add the corresponding tabpanels that match the aria-controls values */}
+      {/* corresponding tabpanels that match the aria-controls values */}
       <div id="measure-content" role="tabpanel" aria-labelledby="measure-tab" style={{display: activeTab === "measure" ? "block" : "none"}}>
-        {/* Content for the measure tab */}
+        {/* content for the measure tab */}
       </div>
       
       <div id="xcertainty-content" role="tabpanel" aria-labelledby="xcertainty-tab" style={{display: activeTab === "xcertainty" ? "block" : "none"}}>
-        {/* Content for the xcertainty tab */}
+        {/* content for the xcertainty tab */}
       </div>
 
       <div id="about-content" role="tabpanel" aria-labelledby="about-tab" style={{display: activeTab === "about" ? "block" : "none"}}>
-        {/* Content for the about tab */}
+        {/* content for the about tab */}
       </div>
 
       <div className="tools-and-auth" role="toolbar" aria-label="Tools and authentication">
-        {/* Measurement Tools */}
+        {/* measurement Tools */}
         <div className="tools-section">
           <button
             className={`tool-button ${activeTool === "ruler" ? "active" : ""}`}
@@ -263,13 +248,13 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
           </button>
         </div>
 
-        {/* Authentication Section - Now inline with tools */}
+        {/* authentication section */}
         <div className="auth-section">
           {user ? (
             <div className="user-info" role="status" aria-live="polite">
               <span className="username">Hi, {user.username}</span>
               
-              {/* Admin Panel Button - only show for admin users */}
+              {/* admin panel button */}
               {user.username === '@dmin' && (
                 <button 
                   className="admin-panel-button" 
@@ -317,7 +302,7 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
         onAuthSuccess={(userData) => {
           setUser(userData)
           setShowAuthModal(false)
-          // FIXED: Dispatch auth change event after successful login
+          // dispatch auth change event after successful login
           window.dispatchEvent(new CustomEvent('authStateChanged', { 
             detail: { user: userData, isAuthenticated: true } 
           }));
@@ -326,8 +311,8 @@ export default function TopBar({ activeTab, setActiveTab, activeTool, setActiveT
       <HelpModal
         isOpen={showHelp}
         onClose={() => {
-          setShowHelp(false);  // Always close the modal
-          setHelpMode("docs"); // Reset mode so it doesn't auto-reopen
+          setShowHelp(false);
+          setHelpMode("docs");
         }}
         mode={helpMode}
         setHelpMode={setHelpMode}
