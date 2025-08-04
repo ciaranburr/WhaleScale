@@ -182,6 +182,38 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     }
   };
 
+  // function to extract filename from multiple sources
+  const getDisplayFilename = (image, measurement = null) => {
+    // Priority order for filename sources:
+    // 1. original_filename from image
+    // 2. filename from image  
+    // 3. filename from measurement metadata
+    // 4. fallback to image ID
+    
+    if (image.original_filename) {
+      return image.original_filename;
+    }
+    
+    if (image.filename) {
+      return image.filename;
+    }
+    
+    if (measurement) {
+      const metadata = getMetadata(measurement);
+      if (metadata.original_filename) {
+        return metadata.original_filename;
+      }
+      if (metadata.image_filename) {
+        return metadata.image_filename;
+      }
+      if (metadata.uploaded_filename) {
+        return metadata.uploaded_filename;
+      }
+    }
+    
+    return `Image_${image.id}`;
+  };
+
   // enhanced whale info extraction with proper precedence and current session handling
   const extractWhaleInfo = (image) => {
     // check if this is the exact current session image with proper ID matching
@@ -430,22 +462,23 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     }
   };
 
+  // helper function to get metadata consistently
+  const getMetadata = (measurement) => {
+    let metadata = measurement.metadata || measurement.measurement_metadata || {};
+    
+    if (typeof metadata === 'string') {
+      try {
+        metadata = JSON.parse(metadata);
+      } catch (e) {
+        metadata = {};
+      }
+    }
+    
+    return metadata;
+  };
+
   // function to render ruler measurement details
   const renderRulerDetails = (measurement) => {
-    const getMetadata = (measurement) => {
-      let metadata = measurement.metadata || measurement.measurement_metadata || {};
-      
-      if (typeof metadata === 'string') {
-        try {
-          metadata = JSON.parse(metadata);
-        } catch (e) {
-          metadata = {};
-        }
-      }
-      
-      return metadata;
-    };
-    
     const metadata = getMetadata(measurement);
     const totalLength = metadata.total_length || {};
     const widthSegments = metadata.width_segments || [];
@@ -496,6 +529,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
               {whaleGroups[whaleName].map((image) => {
                 const whaleInfo = image.whaleInfo;
                 const displayName = `${whaleInfo.whaleName}${whaleInfo.whaleNumber}`;
+                const displayFilename = getDisplayFilename(image);
                 
                 const sourceIndicator = whaleInfo.source === 'current_session' ? '🔴' :
                                       whaleInfo.source === 'database' ? '💾' :
@@ -520,7 +554,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                           type: 'image',
                           id: image.id,
                           name: displayName,
-                          details: `${image.measurement_count} measurements`
+                          details: `${image.measurement_count} measurements • File: ${displayFilename}`
                         });
                       }}
                       style={{
@@ -540,7 +574,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                         justifyContent: 'center',
                         zIndex: 10
                       }}
-                      title={`Delete ${displayName}`}
+                      title={`Delete ${displayName} (${displayFilename})`}
                     >
                       ×
                     </button>
@@ -551,7 +585,12 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                         {whaleInfo.isCurrent && <span style={{ color: '#2196F3', fontSize: '12px', marginLeft: '5px' }}>(Current)</span>}
                       </h5>
                       <p className="image-date">{formatDate(image.upload_date)}</p>
+                      
+                      {/* Enhanced metadata display with filename */}
                       <div className="image-metadata">
+                        <div style={{ fontWeight: 'bold', marginBottom: '4px', fontSize: '13px', color: '#2196F3' }}>
+                          📁 {displayFilename}
+                        </div>
                         <span>📏 {image.measurement_count} measurements</span>
                         {image.camera_make && <span>📷 {image.camera_make}</span>}
                         {image.focal_length_mm && <span>🔍 {image.focal_length_mm}mm</span>}
@@ -582,6 +621,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         {savedImages.map((image) => {
           const whaleInfo = extractWhaleInfo(image);
           const displayName = `${whaleInfo.whaleName}${whaleInfo.whaleNumber}`;
+          const displayFilename = getDisplayFilename(image);
           const sourceIndicator = whaleInfo.source === 'current_session' ? '🔴' :
                                 whaleInfo.source === 'database' ? '💾' :
                                 whaleInfo.source === 'metadata' ? '✅' : 
@@ -605,7 +645,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                     type: 'image',
                     id: image.id,
                     name: displayName,
-                    details: `${image.measurement_count} measurements`
+                    details: `${image.measurement_count} measurements • File: ${displayFilename}`
                   });
                 }}
                 style={{
@@ -625,7 +665,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                   justifyContent: 'center',
                   zIndex: 10
                 }}
-                title={`Delete ${displayName}`}
+                title={`Delete ${displayName} (${displayFilename})`}
               >
                 ×
               </button>
@@ -636,7 +676,12 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                   {whaleInfo.isCurrent && <span style={{ color: '#2196F3', fontSize: '12px', marginLeft: '5px' }}>(Current)</span>}
                 </h4>
                 <p className="image-date">{formatDate(image.upload_date)}</p>
+                
+                {/* Enhanced metadata display with filename */}
                 <div className="image-metadata">
+                  <div style={{ fontWeight: 'bold', marginBottom: '4px', fontSize: '13px', color: '#2196F3' }}>
+                    📁 {displayFilename}
+                  </div>
                   <span>📏 {image.measurement_count} measurements</span>
                   {image.camera_make && <span>📷 {image.camera_make} {image.camera_model}</span>}
                   {image.focal_length_mm && <span>🔍 {image.focal_length_mm}mm</span>}
@@ -706,6 +751,30 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       {selectedImageId && (
         <div className="measurements-list">
           <h3>Measurements for Selected Image</h3>
+          
+          {/* Show the filename for the selected image */}
+          {(() => {
+            const selectedImage = savedImages.find(img => img.id === selectedImageId);
+            const displayFilename = selectedImage ? getDisplayFilename(selectedImage) : 'Unknown';
+            
+            return (
+              <div style={{ 
+                background: '#f0f8ff', 
+                padding: '10px', 
+                borderRadius: '4px', 
+                marginBottom: '15px',
+                border: '1px solid #2196F3'
+              }}>
+                <strong>📁 Image File:</strong> {displayFilename}
+                {selectedImage?.upload_date && (
+                  <span style={{ marginLeft: '15px', color: '#666', fontSize: '14px' }}>
+                    📅 Uploaded: {formatDate(selectedImage.upload_date)}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+          
           {(() => {
             // filter out individual width segments and legacy TL_w measurements
             const filteredMeasurements = imageMeasurements.filter(measurement => {
@@ -722,6 +791,8 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                 {filteredMeasurements.map((measurement) => {
                   const typeDisplay = getMeasurementTypeDisplay(measurement);
                   const isRulerComplete = measurement.measurement_type === 'ruler_complete';
+                  const metadata = getMetadata(measurement);
+                  const measurementFilename = metadata.original_filename || metadata.image_filename || metadata.uploaded_filename || 'N/A';
                   
                   return (
                     <div key={measurement.id} className={`measurement-card ${isRulerComplete ? 'ruler-complete' : ''}`} style={{ position: 'relative' }}>
@@ -732,7 +803,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                             type: 'measurement',
                             id: measurement.id,
                             name: `${typeDisplay.label}`,
-                            details: `${measurement.scaled_dimension?.toFixed(2) || 'N/A'} ${typeDisplay.unit}`
+                            details: `${measurement.scaled_dimension?.toFixed(2) || 'N/A'} ${typeDisplay.unit} • File: ${measurementFilename}`
                           });
                         }}
                         style={{
@@ -752,7 +823,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                           justifyContent: 'center',
                           zIndex: 10
                         }}
-                        title={`Delete ${typeDisplay.label}`}
+                        title={`Delete ${typeDisplay.label} from ${measurementFilename}`}
                       >
                         ×
                       </button>
@@ -767,6 +838,11 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                       </div>
                       
                       <div className="measurement-details">
+                        {/* Show filename in measurement details */}
+                        <p style={{ fontSize: '12px', color: '#666', marginBottom: '8px' }}>
+                          <strong>📁 File:</strong> {measurementFilename}
+                        </p>
+                        
                         {measurement.measurement_name && (
                           <p><strong>Name:</strong> {measurement.measurement_name}</p>
                         )}
@@ -782,22 +858,11 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                         )}
                         
                         {/* show whale information if available */}
-                        {measurement.metadata && (
-                          (() => {
-                            const metadata = typeof measurement.metadata === 'string' 
-                              ? (() => {
-                                  try { return JSON.parse(measurement.metadata); }
-                                  catch (e) { return {}; }
-                                })()
-                              : measurement.metadata;
-                            
-                            return (metadata.whale_name || metadata.whale_id) && (
-                              <div className="whale-info-in-measurement">
-                                {metadata.whale_name && <p><strong>Whale:</strong> {metadata.whale_name}</p>}
-                                {metadata.whale_id && <p><strong>Whale ID:</strong> {metadata.whale_id}</p>}
-                              </div>
-                            );
-                          })()
+                        {(metadata.whale_name || metadata.whale_id) && (
+                          <div className="whale-info-in-measurement">
+                            {metadata.whale_name && <p><strong>Whale:</strong> {metadata.whale_name}</p>}
+                            {metadata.whale_id && <p><strong>Whale ID:</strong> {metadata.whale_id}</p>}
+                          </div>
                         )}
                       </div>
                       

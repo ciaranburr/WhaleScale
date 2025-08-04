@@ -280,6 +280,8 @@ export default function App() {
       try {
         const formDataUpload = new FormData()
         formDataUpload.append("image", file)
+        
+        formDataUpload.append("original_filename", file.name)
 
         const response = await fetch("/api/collatrix/extract_metadata/", {
           method: "POST",
@@ -297,14 +299,18 @@ export default function App() {
             imageWidth: backendMetadata.image_width || "",
             imageHeight: backendMetadata.image_height || "",
             fov: backendMetadata.field_of_view_deg || "",
-            sensorWidth: backendMetadata.sensor_width || ""
+            sensorWidth: backendMetadata.sensor_width || "",
+            // Store filename in metadata for easy access
+            originalFilename: file.name,
+            uploadedFilename: backendMetadata.filename || file.name
           }
 
           setMetadata(newMetadata)
-          setBackendMessage(`📷 New image loaded. Processing whale assignment...`);
+          setBackendMessage(`📷 New image loaded: ${file.name}. Processing whale assignment...`);
         } 
       } catch (error) {
-        // handle error silently
+        console.error("Upload error:", error);
+        setBackendMessage(`❌ Error uploading ${file.name}`);
       } finally {
         setIsExtractingMetadata(false)
       }
@@ -518,7 +524,10 @@ export default function App() {
           subject_name: subjectName,
           user_image_path: measurement.user_image_path,
           image_timestamp: measurement.image_timestamp,
-          measurement_timestamp: measurement.measurement_timestamp
+          measurement_timestamp: measurement.measurement_timestamp,
+          original_filename: imageFile?.name || metadata.originalFilename,
+          uploaded_filename: metadata.uploadedFilename || imageFile?.name,
+          image_filename: imageFile?.name || metadata.originalFilename
         }
       };
 
@@ -540,7 +549,7 @@ export default function App() {
         throw new Error(`Failed to save measurement: ${response.status} ${errorText}`);
       }
     } catch (error) {
-      // handle error silently
+      console.error("Save measurement error:", error);
     }
   };
 

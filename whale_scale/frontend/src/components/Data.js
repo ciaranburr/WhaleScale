@@ -267,10 +267,12 @@ export default function Data({
 
       const csvRows = [];
       
-      // all possible measurement columns headers
+      // Enhanced headers with filename information
       const headers = [
         'Whale_ID',
         'Whale_Name',
+        'Original_Filename',   
+        'Image_Upload_Date',         
         'Image_Count',
         'Total_Measurements',
         'Focal_Length_mm',
@@ -295,7 +297,7 @@ export default function Data({
         'Body_Surface_Area_m2'
       ];
 
-      // add width segment headers dynamically
+      // Add width segment headers dynamically
       const maxWidthSegments = Math.max(...whaleDataArray.map(whale => {
         if (whale.measurements?.ruler?.widthSegments) {
           return whale.measurements.ruler.widthSegments.length;
@@ -317,7 +319,7 @@ export default function Data({
 
       csvRows.push(headers.join(','));
 
-      // sort whales alphabetically by name, then by ID
+      // Sort whales alphabetically by name, then by ID 
       whaleDataArray.sort((a, b) => {
         const nameA = (a.whale_name || '').toLowerCase();
         const nameB = (b.whale_name || '').toLowerCase();
@@ -336,9 +338,39 @@ export default function Data({
         
         row.push(escapeCSVField(whale.whale_id));
         row.push(escapeCSVField(whale.whale_name));
+        
+        // try to get filename from multiple sources
+        let originalFilename = 'Unknown';
+        let uploadDate = '';
+        
+        if (whale.images && whale.images.length > 0) {
+          const firstImage = whale.images[0];
+          originalFilename = firstImage.original_filename || firstImage.filename || `Image_${firstImage.id}`;
+          uploadDate = firstImage.upload_date || '';
+        } else if (Array.isArray(whale.measurements) && whale.measurements.length > 0) {
+          // try to get filename from measurement metadata
+          for (const measurement of whale.measurements) {
+            const metadata = measurement.metadata || measurement.measurement_metadata || {};
+            const parsedMetadata = typeof metadata === 'string' ? JSON.parse(metadata) : metadata;
+            
+            if (parsedMetadata.original_filename) {
+              originalFilename = parsedMetadata.original_filename;
+              break;
+            } else if (parsedMetadata.image_filename) {
+              originalFilename = parsedMetadata.image_filename;
+              break;
+            } else if (parsedMetadata.uploaded_filename) {
+              originalFilename = parsedMetadata.uploaded_filename;
+              break;
+            }
+          }
+        }
+        
+        row.push(escapeCSVField(originalFilename));
+        row.push(escapeCSVField(uploadDate));
         row.push(whale.images?.length || 1);
         
-        // count total measurements
+        // Count total measurements
         let totalMeasurements = 0;
         if (whale.measurements) {
           if (Array.isArray(whale.measurements)) {
@@ -369,7 +401,6 @@ export default function Data({
         row.push(formData.fov || firstImage.field_of_view_deg || '');
         row.push(formData.sensorWidth || ''); 
 
-        // extract measurement data first
         let rulerData = null;
         let curveData = null;
         let areaData = null;
@@ -377,7 +408,6 @@ export default function Data({
         let bodyConditionData = null;
 
         if (Array.isArray(whale.measurements)) {
-          // find latest of each type
           const rulerMeasurement = whale.measurements.find(m => 
             m.measurement_type === 'ruler' || m.measurement_type === 'ruler_complete' || m.measurement_type === 'TL'
           );
@@ -392,7 +422,6 @@ export default function Data({
               widthSegments: []
             };
             
-            // extract width segments from metadata if available
             const metadata = rulerMeasurement.measurement_metadata || rulerMeasurement.metadata;
             if (metadata && metadata.width_segments) {
               rulerData.widthSegments = metadata.width_segments.map(seg => ({
@@ -426,7 +455,6 @@ export default function Data({
           if (bodyConditionMeasurement) {
             let metadata = bodyConditionMeasurement.measurement_metadata || bodyConditionMeasurement.metadata || {};
             
-            // parse metadata if it's a string
             if (typeof metadata === 'string') {
               try {
                 metadata = JSON.parse(metadata);
@@ -442,7 +470,6 @@ export default function Data({
               fullResults: metadata.full_results || {},
               whaleId: metadata.whale_id || whale.whale_id
             };
-            
           } 
         } else {
           rulerData = whale.measurements?.ruler;
@@ -454,19 +481,14 @@ export default function Data({
 
         row.push(rulerData?.widthSegments?.length || '');
         row.push(whale.pixel_dimension || '');
-
         row.push(rulerData?.curveLength?.toFixed(4) || '');
         row.push(rulerData?.widthSegments?.length || '');
-
         row.push(curveData?.curveLength?.toFixed(4) || '');
         row.push(curveData?.curvePoints?.length || '');
-
         row.push(areaData?.area?.toFixed(4) || '');
         row.push(areaData?.polygonPoints?.length || '');
-
         row.push(angleData?.angle?.toFixed(2) || '');
         row.push(angleData?.anglePoints?.length || '');
-
         row.push(bodyConditionData?.volume?.toFixed(4) || '');
         row.push(bodyConditionData?.areaIndex?.toFixed(4) || '');
         row.push(bodyConditionData?.surfaceArea?.toFixed(4) || '');
@@ -480,7 +502,6 @@ export default function Data({
         csvRows.push(row.join(','));
       }
 
-      // create and download file
       const csvContent = csvRows.join('\n');
       const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
       const fileName = selectedWhales.size === 1 
