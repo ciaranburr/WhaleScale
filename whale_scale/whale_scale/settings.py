@@ -158,14 +158,18 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # CORS settings - environment specific
 if ENV == 'prod':
     CORS_ALLOWED_ORIGINS = [
+        "http://whalescale.colab.duke.edu",
+        "https://whalescale.colab.duke.edu",
         "http://vcm-47955.vm.duke.edu",
         "https://vcm-47955.vm.duke.edu",
-        "https://whale-scale.colab.duke.edu",
+        "https://whalescale.colab.duke.edu",
     ]
     CSRF_TRUSTED_ORIGINS = [
+        "http://whalescale.colab.duke.edu",
+        "https://whalescale.colab.duke.edu",
         "http://vcm-47955.vm.duke.edu",
         "https://vcm-47955.vm.duke.edu", 
-        "https://whale-scale.colab.duke.edu",
+        "https://whalescale.colab.duke.edu",
     ]
 else:
     CORS_ALLOWED_ORIGINS = [

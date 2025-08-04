@@ -55,7 +55,7 @@ services:
       dockerfile: Dockerfile.prod
       args:
         - NODE_ENV=production
-        - REACT_APP_API_URL=https://vcm-47955.vm.duke.edu
+        - REACT_APP_API_URL=/api
     volumes:
       - frontend_build:/app/build
     depends_on:
