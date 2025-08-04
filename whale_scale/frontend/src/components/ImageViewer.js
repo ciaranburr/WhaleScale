@@ -1138,11 +1138,6 @@ export default function ImageViewer({
               alt="Cute cartoon whale"
               className="upload-placeholder"
             />
-            <img
-              src="https://static-00.iconduck.com/assets.00/upload-icon-2048x2048-eu9n5hco.png"
-              alt="Upload icon"
-              className="second-image"
-            />
             <p className="upload-text">Upload image here or drag file here</p>
           </div>
         </label>

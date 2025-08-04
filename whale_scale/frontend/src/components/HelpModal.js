@@ -184,7 +184,7 @@ export default function HelpModal({ isOpen, onClose, mode = "docs", setHelpMode,
           
           <p><strong>📐 Key Parameters:</strong></p>
           <ul>
-            <li><strong># Width Segments:</strong> Number of width measurements along the whale's body (typically 5-10)</li>
+            <li><strong># Width Segments:</strong> Number of width measurements along the whale's body</li>
             <li><strong>Altitude Offset:</strong> Manual correction if barometric altitude is inaccurate</li>
           </ul>
           
@@ -206,7 +206,7 @@ export default function HelpModal({ isOpen, onClose, mode = "docs", setHelpMode,
                 <li><strong>Focal Length (mm):</strong> Camera lens focal length (auto-detected from EXIF).</li>
                 <li><strong>Field of View (°):</strong> Camera's angular field of view (calculated or detected).</li>
                 <li><strong>Sensor Width (mm):</strong> Physical width of camera sensor (e.g., 13.2mm for 1" sensor).</li>
-                <li><strong># Width Segments:</strong> How many width measurements along the whale's body (5-10 typical).</li>
+                <li><strong># Width Segments:</strong> How many width measurements along the whale's body.</li>
                 <li><strong>Crosshair Size:</strong> Visual size of measurement crosshairs (adjust for visibility).</li>
                 <li><strong>Colors:</strong> Customize measurement overlay colors for better visibility.</li>
               </ul>
@@ -278,7 +278,6 @@ export default function HelpModal({ isOpen, onClose, mode = "docs", setHelpMode,
           
           <p><strong>⚡ Pro Tips:</strong></p>
           <ul>
-            <li>For curved whales, use 5-8 spine points for accuracy</li>
             <li>Drag crosshairs to the widest part of the whale at each segment</li>
             <li>Zoom in for precise crosshair placement</li>
             <li>The ruler generates both total length and multiple width measurements</li>
@@ -688,7 +687,7 @@ export default function HelpModal({ isOpen, onClose, mode = "docs", setHelpMode,
               <li><strong>Altitude Offset (m):</strong> Correction for barometric pressure errors</li>
               <li><strong>Focal Length (mm):</strong> Camera lens focal length</li>
               <li><strong>Sensor Width (mm):</strong> Physical camera sensor width (e.g., 13.2mm for 1" sensor)</li>
-              <li><strong># Width Segments:</strong> Number of width measurements (5-10 typical)</li>
+              <li><strong># Width Segments:</strong> Number of width measurements</li>
             </ul>
           </div>
           
@@ -1156,7 +1155,6 @@ export default function HelpModal({ isOpen, onClose, mode = "docs", setHelpMode,
             <ul>
               <li><strong>Anatomical Landmarks:</strong> Rostrum tip to fluke notch for total length</li>
               <li><strong>Width Placement:</strong> Crosshairs at widest body point for each segment</li>
-              <li><strong>Curved Whales:</strong> Use 5-8 spine points for accurate curve representation</li>
               <li><strong>Consistent Method:</strong> Use same measurement approach across studies</li>
               <li><strong>Environmental Factors:</strong> Consider sea state, lighting, whale behavior</li>
             </ul>
