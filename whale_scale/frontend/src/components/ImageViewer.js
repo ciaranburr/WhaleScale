@@ -1,12 +1,6 @@
-// File: imageviewer.js
-// Authors: Alan Qiao, August Hao
-// Purpose: Core interactive measurement canvas for WhaleScale. Enables users to upload whale images,
-// place measurement points (ruler, area, curve, angle), and render interactive overlays.
-// Handles drawing logic, mouse/keyboard events, backend submission for MorphoMetriX,
-// and crosshair manipulation for body width segmentation.
-// Also includes ARIA-compliant accessibility and responsive finalize buttons.
-// Updated: Allow multiple finalize ruler submissions without clearing measurements 
-// FIXED: Detect Shift release to finalize curved ruler and enable crosshair interaction
+// File: ImageViewer.js
+// Authors: Alan Qiao, August Hao, Ciaran Burr
+// Purpose: Core interactive measurement canvas for WhaleScale with interactive overlays and measurement tools
 
 "use client"
 
@@ -26,7 +20,6 @@ export default function ImageViewer({
   crosshairSize = 10,
   pixelDimension,
   crosshairColor = "#FF0000",
-  // ADD THESE NEW PROPS:
   subjectName,
   formData
 }) {
@@ -42,12 +35,9 @@ export default function ImageViewer({
   const [polygonPoints, setPolygonPoints] = useState([])
   const [anglePoints, setAnglePoints] = useState([])
   const [angleLines, setAngleLines] = useState([])
-  // ADD THIS LINE:
   const [imageScale, setImageScale] = useState(1);
   const [spinePoints, setSpinePoints] = useState([])
   const [isMultiPointMode, setIsMultiPointMode] = useState(false)
-  
-  // FIXED: Add state to track if we're waiting for crosshair interaction
   const [waitingForCrosshairs, setWaitingForCrosshairs] = useState(false)
 
   useEffect(() => {
@@ -167,19 +157,16 @@ export default function ImageViewer({
     }
   }, [spinePoints, widthSegments, isMultiPointMode])
 
-  // FIXED: Add keyup event listener to detect when Shift is released
+  // detect shift release to finalize curved ruler
   useEffect(() => {
     const handleKeyUp = (e) => {
       if (e.key === "Shift" && isMultiPointMode && spinePoints.length >= 2) {
-        console.log("Shift released - finalizing curved ruler and enabling crosshair interaction")
         setIsMultiPointMode(false)
         setWaitingForCrosshairs(true)
-        // Don't clear activeTool here - let user interact with crosshairs
       }
     }
 
     const handleKeyDown = (e) => {
-      // Reset waiting state if user presses Shift again
       if (e.key === "Shift" && waitingForCrosshairs) {
         setWaitingForCrosshairs(false)
         setIsMultiPointMode(true)
@@ -218,7 +205,7 @@ export default function ImageViewer({
       return
     }
 
-    // FIXED: Allow crosshair dragging when waiting for crosshairs or when crosshairs exist
+    // allow crosshair dragging when waiting for crosshairs or when crosshairs exist
     if (waitingForCrosshairs || crosshairs.length > 0) {
       for (let i = 0; i < crosshairs.length; i++) {
         for (const side of ["left", "right"]) {
@@ -236,9 +223,7 @@ export default function ImageViewer({
   }
 
   const handleCanvasClick = (e) => {
-    // FIXED: Don't handle ruler clicks if we're waiting for crosshair interaction
     if (activeTool !== "ruler") return;
-    // If we have crosshairs and are waiting, don't place new points
     if (waitingForCrosshairs && crosshairs.length > 0) return;
     const canvas = canvasRef.current
     const rect = canvas.getBoundingClientRect()
@@ -247,14 +232,12 @@ export default function ImageViewer({
     const x = (e.clientX - rect.left) * scaleX
     const y = (e.clientY - rect.top) * scaleY
 
-    // Check if shift is held for multi-point mode
+    // check if shift is held for multi-point mode
     if (e.shiftKey) {
-      // Multi-point curved ruler mode
       setIsMultiPointMode(true)
       setWaitingForCrosshairs(false)
       setSpinePoints(prev => [...prev, { x, y }])
       
-      // Clear straight ruler if switching modes
       if (points.length > 0) {
         setPoints([])
         setMainLine(null)
@@ -262,9 +245,7 @@ export default function ImageViewer({
         setCrosshairs([])
       }
     } else {
-      // Regular straight ruler mode
       if (isMultiPointMode) {
-        // Reset if switching from multi-point to straight
         setSpinePoints([])
         setIsMultiPointMode(false)
         setWaitingForCrosshairs(false)
@@ -282,9 +263,8 @@ export default function ImageViewer({
     }
   }
 
-  // Support keyboard handling for canvas
+  // support keyboard handling for canvas
   const handleKeyDown = (e) => {
-    // If user presses enter or space with an active tool, simulate a click in the center
     if ((e.key === "Enter" || e.key === " ") && activeTool && canvasRef.current) {
       e.preventDefault();
       const canvas = canvasRef.current;
@@ -366,7 +346,7 @@ export default function ImageViewer({
     const segments = []
     const totalLength = calculateSpineLength(spinePoints)
 
-    // Calculate cumulative distances
+    // calculate cumulative distances
     const distances = [0]
     for (let i = 1; i < spinePoints.length; i++) {
       const dx = spinePoints[i].x - spinePoints[i - 1].x
@@ -374,11 +354,11 @@ export default function ImageViewer({
       distances.push(distances[distances.length - 1] + Math.hypot(dx, dy))
     }
 
-    // Create segments at equal intervals
+    // create segments at equal intervals
     for (let i = 1; i <= numSegments; i++) {
       const targetDistance = (i / (numSegments + 1)) * totalLength
       
-      // Find segment containing this distance
+      // find segment containing this distance
       let segmentIndex = 0
       for (let j = 1; j < distances.length; j++) {
         if (distances[j] >= targetDistance) {
@@ -387,7 +367,7 @@ export default function ImageViewer({
         }
       }
 
-      // Interpolate position
+      // interpolate position
       const segStart = distances[segmentIndex]
       const segEnd = distances[segmentIndex + 1] || segStart
       const ratio = segEnd > segStart ? (targetDistance - segStart) / (segEnd - segStart) : 0
@@ -398,7 +378,7 @@ export default function ImageViewer({
       const segX = p1.x + (p2.x - p1.x) * ratio
       const segY = p1.y + (p2.y - p1.y) * ratio
 
-      // Calculate perpendicular
+      // calculate perpendicular
       const angle = p2.x !== p1.x || p2.y !== p1.y ? Math.atan2(p2.y - p1.y, p2.x - p1.x) : 0
       const perpAngle = angle + Math.PI / 2
       const perpLength = totalLength / 6
@@ -432,12 +412,12 @@ export default function ImageViewer({
       let curveLength, lengthPixels, coordinateData
 
       if (spinePoints.length >= 2) {
-        // Curved ruler mode
+        // curved ruler mode
         curveLength = calculateSpineLength(spinePoints) * imageScale * (pixelDimension || 1)
         lengthPixels = calculateSpineLength(spinePoints) * imageScale
         coordinateData = crosshairs
       } else if (mainLine) {
-        // Straight ruler mode (original code)
+        // straight ruler mode
         const payload = {
           measurement_stack: [{
             measurement_type: "curve",
@@ -472,7 +452,7 @@ export default function ImageViewer({
         return
       }
 
-      // Send total TL measurement
+      // send total TL measurement
       onBackendResult({
         subject_name: subjectName,
         measurement_type: "TL",
@@ -496,7 +476,7 @@ export default function ImageViewer({
         camera_model: metadata?.camera_model,
       })
 
-      // Add per-segment results (TL_w{percent})
+      // add per-segment results
       const interval = Math.round(100 / (crosshairs.length + 1))
       crosshairs.forEach((pair, i) => {
         const dx = pair.right.x - pair.left.x
@@ -531,13 +511,11 @@ export default function ImageViewer({
 
       setBackendMessage(`✅ Entry Added to Data Tab With Name "${subjectName}"`)
       
-      // Clear the message after a few seconds so user knows they can finalize again
       setTimeout(() => {
         setBackendMessage("")
       }, 3000)
       
     } catch (err) {
-      console.error("Ruler error:", err)
       setBackendMessage("❗ Error connecting to backend for ruler")
     }
   }
@@ -570,7 +548,6 @@ export default function ImageViewer({
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("Server response:", errorText);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
@@ -612,7 +589,6 @@ export default function ImageViewer({
       setManualCurvePoints([]);
       setActiveTool(null);
     } catch (err) {
-      console.error("Full error:", err);
       setBackendMessage("❗ Error connecting to backend for manual curve");
     }
   };
@@ -678,14 +654,12 @@ export default function ImageViewer({
       setPolygonPoints([])
       setActiveTool(null)
     } catch (err) {
-      console.error(err)
       setBackendMessage("❗ Error connecting to backend for area calculation")
     }
   }
 
   useEffect(() => {
     if (anglePoints.length === 3) {
-      // Create two lines from the three points
       const lines = [
         {
           x1: anglePoints[1].x,
@@ -779,7 +753,6 @@ export default function ImageViewer({
       setAngleLines([])
       setActiveTool(null)
     } catch (err) {
-      console.error(err)
       setBackendMessage("❗ Error connecting to backend for angle calculation")
     }
   }
@@ -805,7 +778,7 @@ export default function ImageViewer({
       ctx.stroke()
     })
 
-    // Draw spine line for curved ruler
+    // draw spine line for curved ruler
     if (spinePoints.length > 1) {
       ctx.beginPath()
       ctx.moveTo(spinePoints[0].x, spinePoints[0].y)
@@ -846,38 +819,34 @@ export default function ImageViewer({
     
         ctx.strokeStyle = crosshairColor;
         ctx.fillStyle = crosshairColor;
-        ctx.lineWidth = size*0.2; // Increase this for thicker lines (try 5 or 6 if needed)
+        ctx.lineWidth = size*0.2;
     
-        // Outer ring only
+        // outer ring only
         ctx.beginPath();
         ctx.arc(point.x, point.y, outerRadius, 0, 2 * Math.PI);
         ctx.stroke();
     
-        // Center dot
+        // center dot
         ctx.beginPath();
         ctx.arc(point.x, point.y, size*0.2, 0, 2 * Math.PI);
         ctx.fill();
     
-        // Crosshair arms (lines)
-        // Top
+        // crosshair arms
         ctx.beginPath();
         ctx.moveTo(point.x, point.y - outerRadius - gap);
         ctx.lineTo(point.x, point.y - outerRadius);
         ctx.stroke();
     
-        // Bottom
         ctx.beginPath();
         ctx.moveTo(point.x, point.y + outerRadius + gap);
         ctx.lineTo(point.x, point.y + outerRadius);
         ctx.stroke();
     
-        // Left
         ctx.beginPath();
         ctx.moveTo(point.x - outerRadius - gap, point.y);
         ctx.lineTo(point.x - outerRadius, point.y);
         ctx.stroke();
     
-        // Right
         ctx.beginPath();
         ctx.moveTo(point.x + outerRadius + gap, point.y);
         ctx.lineTo(point.x + outerRadius, point.y);
@@ -904,7 +873,7 @@ export default function ImageViewer({
       })
     }
 
-    // Draw polygon for area calculation
+    // draw polygon for area calculation
     if (polygonPoints.length > 0) {
       ctx.beginPath()
       ctx.moveTo(polygonPoints[0].x, polygonPoints[0].y)
@@ -913,7 +882,6 @@ export default function ImageViewer({
         ctx.lineTo(polygonPoints[i].x, polygonPoints[i].y)
       }
 
-      // Close the polygon if there are at least 3 points
       if (polygonPoints.length >= 3) {
         ctx.lineTo(polygonPoints[0].x, polygonPoints[0].y)
       }
@@ -922,11 +890,9 @@ export default function ImageViewer({
       ctx.lineWidth = 20
       ctx.stroke()
 
-      // Fill with semi-transparent color
       ctx.fillStyle = "rgba(128, 0, 128, 0.2)"
       ctx.fill()
 
-      // Draw points
       polygonPoints.forEach((p) => {
         ctx.beginPath()
         ctx.arc(p.x, p.y, 24, 0, 2 * Math.PI)
@@ -935,33 +901,30 @@ export default function ImageViewer({
       })
     }
 
-    // Draw angle lines and points
+    // draw angle lines and points
     if (anglePoints.length > 0) {
-      // Draw the points
       anglePoints.forEach((point, index) => {
         ctx.beginPath()
         ctx.arc(point.x, point.y, 36, 0, 2 * Math.PI)
-        ctx.fillStyle = index === 1 ? "yellow" : "red" // Middle point (vertex) is yellow
+        ctx.fillStyle = index === 1 ? "yellow" : "red"
         ctx.strokeStyle = "white"
         ctx.lineWidth = 30
         ctx.fill()
         ctx.stroke()
       })
 
-      // Draw first line
       if (anglePoints.length >= 2) {
         ctx.beginPath()
-        ctx.moveTo(anglePoints[1].x, anglePoints[1].y) // Start from the middle point
+        ctx.moveTo(anglePoints[1].x, anglePoints[1].y)
         ctx.lineTo(anglePoints[0].x, anglePoints[0].y)
         ctx.strokeStyle = "red"
         ctx.lineWidth = 30
         ctx.stroke()
       }
 
-      // Draw second line
       if (anglePoints.length >= 3) {
         ctx.beginPath()
-        ctx.moveTo(anglePoints[1].x, anglePoints[1].y) // Start from the middle point
+        ctx.moveTo(anglePoints[1].x, anglePoints[1].y)
         ctx.lineTo(anglePoints[2].x, anglePoints[2].y)
         ctx.strokeStyle = "red"
         ctx.lineWidth = 30
@@ -1050,30 +1013,27 @@ export default function ImageViewer({
             </button>
           )}
 
-          {/* UPDATED: Show finalize button whenever crosshairs exist, regardless of activeTool */}
           {crosshairs.length > 0 && (
-            <>
-              <button
-                className="finalize-button"
-                onClick={handleFinalizeRuler}
-                style={{
-                  position: "absolute",
-                  bottom: 70,
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  zIndex: 20,
-                  padding: "10px 20px",
-                  background: "#0056b3",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "6px",
-                  cursor: "pointer",
-                }}
-                aria-label="Finalize ruler measurement"
-              >
-                <span aria-hidden="true">✅</span> Finalize Ruler
-              </button>
-            </>
+            <button
+              className="finalize-button"
+              onClick={handleFinalizeRuler}
+              style={{
+                position: "absolute",
+                bottom: 70,
+                left: "50%",
+                transform: "translateX(-50%)",
+                zIndex: 20,
+                padding: "10px 20px",
+                background: "#0056b3",
+                color: "white",
+                border: "none",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+              aria-label="Finalize ruler measurement"
+            >
+              <span aria-hidden="true">✅</span> Finalize Ruler
+            </button>
           )}
 
           {anglePoints.length === 3 && activeTool === "angle" && (
@@ -1188,7 +1148,6 @@ export default function ImageViewer({
         </label>
       )}
 
-      {/* UPDATED: Show different instructions based on mode */}
       {activeTool === "ruler" && (
         <div className="drawing-instructions" role="status" aria-live="polite">
           {waitingForCrosshairs ? 
