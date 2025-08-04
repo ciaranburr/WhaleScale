@@ -284,8 +284,15 @@ export default function App() {
         formDataUpload.append("original_filename", file.name)
         formDataUpload.append("filename", file.name)
 
+        // Get CSRF token
+        const csrftoken = getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken');
+
         const response = await fetch("/api/collatrix/extract_metadata/", {
           method: "POST",
+          headers: {
+            'X-CSRFToken': csrftoken,
+          },
+          credentials: 'include',
           body: formDataUpload,
         })
 
@@ -472,7 +479,9 @@ export default function App() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
         },
+        credentials: 'include',
         body: JSON.stringify({
           measurement: {
             measurement_type: "line",
@@ -925,7 +934,9 @@ const handleVolumeCalculation = async () => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
       },
+      credentials: 'include',
       body: JSON.stringify(measurementData),
     });
 
