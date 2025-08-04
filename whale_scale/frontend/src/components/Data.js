@@ -126,7 +126,13 @@ export default function Data({
           body_condition: bodyConditionData
         },
         form_data: formData,
-        pixel_dimension: pixelDimension
+        pixel_dimension: pixelDimension,
+        images: [{
+          original_filename: imageFile?.name || 'Current Session',
+          filename: imageFile?.name || 'Current Session',
+          upload_date: new Date().toISOString(),
+          id: 'current_session'
+        }]
       };
     }
 

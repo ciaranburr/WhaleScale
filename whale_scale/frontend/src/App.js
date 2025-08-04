@@ -517,6 +517,7 @@ export default function App() {
         measurement_name: measurement.measurement_name || "User Measurement",
         scaled_dimension: measurement.scaled_dimension || 0,
         coordinate_data: measurement.coordinate_data || [],
+        image_id: imageId,
         metadata: {
           ...measurement.metadata,
           whale_name: formData.whaleName || (imageFile?.name ? imageFile.name.replace(/\.[^/.]+$/, '') : null),
@@ -527,7 +528,17 @@ export default function App() {
           measurement_timestamp: measurement.measurement_timestamp,
           original_filename: imageFile?.name || metadata.originalFilename,
           uploaded_filename: metadata.uploadedFilename || imageFile?.name,
-          image_filename: imageFile?.name || metadata.originalFilename
+          image_filename: imageFile?.name || metadata.originalFilename,
+          pixel_dimension: pixelDimension,
+          focal_length: formData.focalLength,
+          altitude: formData.altitude,
+          altitude_offset: formData.altitudeOffset,
+          image_width: formData.imageWidth,
+          image_height: formData.imageHeight,
+          field_of_view: formData.fov,
+          field_of_view_deg: formData.fov,
+          sensor_width: formData.sensorWidth,
+          width_segments_count: formData.widthSegments
         }
       };
 
