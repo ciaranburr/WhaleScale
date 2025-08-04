@@ -44,15 +44,15 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       title: "Non-decreasing Length", 
       description: "Ensures measurements never decrease over time. Perfect for growth studies.",
       dataNeeds: "• Multiple measurements of SAME whale\n• Measurements from different dates/times",
-      status: "🟡 READY TO IMPLEMENT",
-      statusColor: "#FF9800",
+      status: "🔴 Not Implemented",
+      statusColor: "#F44336",
       example: "Same whale measured over time - each measurement ≥ previous."
     },
     growth_curve: {
       title: "Growth Curve",
       description: "Fits biological growth models across population.",
       dataNeeds: "• Multiple whales at different life stages\n• Age information for each whale",
-      status: "🔴 NEEDS MORE DATA",
+      status: "🔴 Not Implemented",
       statusColor: "#F44336", 
       example: "Model how fast your whale population grows."
     },
@@ -60,8 +60,8 @@ const XcertaintyTab = ({ currentWhaleId, formData, currentImageId }) => {
       title: "Calibration",
       description: "Uses known reference objects to improve measurement accuracy.",
       dataNeeds: "• Some measurements with known true lengths\n• Reference objects",
-      status: "🟡 READY TO TEST",
-      statusColor: "#FF9800",
+      status: "🔴 Not Implemented",
+      statusColor: "#F44336",
       example: "Use known objects to calibrate whale measurements."
     }
   };
