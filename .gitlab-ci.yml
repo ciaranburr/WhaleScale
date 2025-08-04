@@ -39,11 +39,20 @@ deploy-prod:
       export ADMIN_USERNAME='$ADMIN_USERNAME' &&
       export ADMIN_PASSWORD='$ADMIN_PASSWORD' &&
       export ADMIN_EMAIL='$ADMIN_EMAIL' &&
+      echo 'Starting containers...' &&
       docker-compose -f docker-compose.prod.yml down -v &&
       docker-compose -f docker-compose.prod.yml up -d --build &&
-      sleep 15 &&
+      echo 'Waiting for services to start...' &&
+      sleep 20 &&
+      echo 'Checking container status...' &&
+      docker-compose -f docker-compose.prod.yml ps &&
+      echo 'Checking backend logs...' &&
+      docker-compose -f docker-compose.prod.yml logs backend | tail -10 &&
+      echo 'Running makemigrations...' &&
       docker-compose -f docker-compose.prod.yml exec -T backend python manage.py makemigrations &&
-      docker-compose -f docker-compose.prod.yml exec -T backend python manage.py migrate
+      echo 'Running migrate...' &&
+      docker-compose -f docker-compose.prod.yml exec -T backend python manage.py migrate &&
+      echo 'Deployment completed successfully!'
       "
   after_script:
     - rm -f gitlab_vcm
@@ -78,8 +87,10 @@ deploy-dev:
       export ADMIN_USERNAME='$ADMIN_USERNAME' &&
       export ADMIN_PASSWORD='$ADMIN_PASSWORD' &&
       export ADMIN_EMAIL='$ADMIN_EMAIL' &&
+      echo 'Starting containers...' &&
       docker-compose -f docker-compose.dev.yml down -v &&
-      docker-compose -f docker-compose.dev.yml up -d --build
+      docker-compose -f docker-compose.dev.yml up -d --build &&
+      echo 'Deployment completed successfully!'
       "
   after_script:
     - rm -f gitlab_vcm
