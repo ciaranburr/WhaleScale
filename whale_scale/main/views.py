@@ -1,7 +1,7 @@
 '''
 File defining endpoint content.
 
-Author: Jason Fitzpatrick 
+Authors: Jason Fitzpatrick, Ciaran Burr
 '''
 
 

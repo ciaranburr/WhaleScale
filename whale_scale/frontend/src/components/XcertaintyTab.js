@@ -1,6 +1,6 @@
 // File: XcertaintyTab.js
 // Author: Ciaran Burr
-// Purpose: Component for Xcertainty uncertainty analysis using real whale measurements
+// Purpose: Component for Xcertainty uncertainty analysis using real whale measurements with Bayesian MCMC
 
 import React, { useState, useEffect } from 'react';
 import './XcertaintyTab.css';

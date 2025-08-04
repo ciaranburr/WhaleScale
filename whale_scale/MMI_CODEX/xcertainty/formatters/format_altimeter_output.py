@@ -2,7 +2,7 @@
 The following is a Python file adapted from the following format_altimeter_output.R file in the MMI-CODEX
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/format_altimeter_output.R
 
-Author: Jason Fitzpatrick
+Author: Jason Fitzpatrick, Ciaran Burr
 '''
 
 import pandas as pd

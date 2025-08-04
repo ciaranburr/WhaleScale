@@ -2,7 +2,7 @@
 The following is a Python file adapted from the following parse_observations.R file in the MMI-CODEX
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/parse_observations.R
 
-Author: Jason Fitzpatrick
+Author: Jason Fitzpatrick, Ciaran Burr
 FIXED: Handle None timepoint_col properly AND fix data types before validation
 ENHANCED: Comprehensive debug output to show ACTUAL data being used
 '''

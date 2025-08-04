@@ -2,7 +2,7 @@
 The following is a Python file adapted from the following nondecreasing_length_sampler.R file in the MMI-CODEX
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/nondecreasing_length_sampler.R
 
-Author: Jason Fitzpatrick
+Author: Jason Fitzpatrick, Ciaran Burr
 '''
 
 import numpy as np

@@ -2,7 +2,7 @@
 The following is a Python file adapted from the following extract_summaries.R file in the MMI-CODEX
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/extract_summaries.R
 
-Author: Jason Fitzpatrick
+Author: Jason Fitzpatrick, Ciaran Burr
 '''
 
 import pandas as pd

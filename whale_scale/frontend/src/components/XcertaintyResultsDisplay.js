@@ -1,4 +1,7 @@
-// XcertaintyResultsDisplay.js
+// File: XcertaintyResultsDisplay.js
+// Author: Ciaran Burr
+// Purpose: React component for displaying Xcertainty Bayesian analysis results with interactive tabs and charts
+
 import React, { useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ErrorBar } from 'recharts';
 import './XcertaintyResultsDisplay.css';

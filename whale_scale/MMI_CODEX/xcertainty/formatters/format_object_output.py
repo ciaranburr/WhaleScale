@@ -2,7 +2,7 @@
 The following is a Python file adapted from the following format_object_output.R file in the MMI-CODEX
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/format_object_output.R
 
-Author: Jason Fitzpatrick
+Author: Jason Fitzpatrick, Ciaran Burr
 FIXED: Proper numpy array indexing and uses ACTUAL measurement data
 Enhanced with simple unit conversion
 CRITICAL FIX: Proper pixel to meter conversion using pixel_dimension

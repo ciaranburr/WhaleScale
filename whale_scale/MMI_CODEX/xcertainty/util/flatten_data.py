@@ -2,7 +2,7 @@
 The following is a Python file adapted from the following flatten_data.R file in the MMI-CODEX
 https://github.com/MMI-CODEX/Xcertainty/blob/main/R/flatten_data.R
 
-Author: Jason Fitzpatrick
+Author: Jason Fitzpatrick, Ciaran Burr
 FIXED: Better error handling and debug output to track your actual data
 CRITICAL FIX: Properly handle pixel count data extraction
 '''
