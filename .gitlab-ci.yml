@@ -36,6 +36,9 @@ deploy-prod:
       export DEV_DEBUG='$DEV_DEBUG' &&
       export PROD_ALLOWED_HOSTS='$PROD_ALLOWED_HOSTS' &&
       export PROD_DEBUG='$PROD_DEBUG' &&
+      export ADMIN_USERNAME='$ADMIN_USERNAME' &&
+      export ADMIN_PASSWORD='$ADMIN_PASSWORD' &&
+      export ADMIN_EMAIL='$ADMIN_EMAIL' &&
       docker-compose -f docker-compose.prod.yml down -v &&
       docker-compose -f docker-compose.prod.yml up -d --build &&
       sleep 15 &&
@@ -72,6 +75,9 @@ deploy-dev:
       export DEV_DEBUG='$DEV_DEBUG' &&
       export PROD_ALLOWED_HOSTS='$PROD_ALLOWED_HOSTS' &&
       export PROD_DEBUG='$PROD_DEBUG' &&
+      export ADMIN_USERNAME='$ADMIN_USERNAME' &&
+      export ADMIN_PASSWORD='$ADMIN_PASSWORD' &&
+      export ADMIN_EMAIL='$ADMIN_EMAIL' &&
       docker-compose -f docker-compose.dev.yml down -v &&
       docker-compose -f docker-compose.dev.yml up -d --build
       "
