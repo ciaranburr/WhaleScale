@@ -159,9 +159,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 if ENV == 'prod':
     CORS_ALLOWED_ORIGINS = [
         "http://vcm-47955.vm.duke.edu",
+        "https://vcm-47955.vm.duke.edu",
+        "https://whale-scale.colab.duke.edu",
     ]
     CSRF_TRUSTED_ORIGINS = [
         "http://vcm-47955.vm.duke.edu",
+        "https://vcm-47955.vm.duke.edu", 
+        "https://whale-scale.colab.duke.edu",
     ]
 else:
     CORS_ALLOWED_ORIGINS = [
@@ -172,27 +176,33 @@ else:
     CSRF_TRUSTED_ORIGINS = [
         'http://localhost:8080',
         'http://127.0.0.1:8080',
-        "https://dev-whale-scale.colab.duke.1.0.edu",
+        "https://dev-whale-scale.colab.duke.edu",
     ]
 
 CORS_ALLOW_CREDENTIALS = True
 
-# SECURITY FIX: Environment-specific security settings
-if ENV == 'prod':
-    # Production security settings
-    SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 31536000
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    SECURE_BROWSER_XSS_FILTER = True
-    SECURE_CONTENT_TYPE_NOSNIFF = True
-    X_FRAME_OPTIONS = 'DENY'
-else:
-    # Development settings - less restrictive
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
+# Additional CORS settings for better compatibility
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+    'cache-control',
+]
+
+CORS_ALLOWED_METHODS = [
+    'DELETE',
+    'GET',
+    'OPTIONS', 
+    'PATCH',
+    'POST',
+    'PUT',
+]
 
 # CSRF settings
 CSRF_COOKIE_HTTPONLY = False
@@ -215,6 +225,23 @@ LOGIN_URL = '/accounts/login/'
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024
+
+# SECURITY FIX: Environment-specific security settings
+if ENV == 'prod':
+    # Production security settings - TEMPORARILY RELAXED FOR HTTP TESTING
+    SECURE_SSL_REDIRECT = False  # Turn this back on when HTTPS works
+    SECURE_HSTS_SECONDS = 0      # Turn this back on when HTTPS works
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
+    SESSION_COOKIE_SECURE = False  # Turn this back on when HTTPS works
+    CSRF_COOKIE_SECURE = False     # Turn this back on when HTTPS works
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'SAMEORIGIN'  # Changed from DENY for better compatibility
+else:
+    # Development settings - less restrictive
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
 
 # Additional security settings
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'

@@ -10,7 +10,7 @@ services:
     networks:
       - backend-network
     # No ports exposed - database only accessible internally
-      
+         
   backend:
     build:
       context: ./whale_scale
@@ -46,9 +46,9 @@ services:
         python manage.py makemigrations &&
         python manage.py migrate &&
         python manage.py collectstatic --noinput &&
-        python manage.py runserver 0.0.0.0:8000
+        gunicorn --bind 0.0.0.0:8000 whale_scale.wsgi:application
       "
-
+   
   frontend:
     build:
       context: ./whale_scale/frontend
@@ -62,6 +62,8 @@ services:
       - backend
     environment:
       - NODE_ENV=production
+    networks:
+      - frontend-network
 
   nginx:
     image: nginx:alpine
