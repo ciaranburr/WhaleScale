@@ -10,12 +10,6 @@ const About = () => {
  // Team member data structure containing information about each developer 
  const teamMembers = [
    {
-     name: "Jason Fitzpatrick",
-     year: "Class of 2025",
-     major: "Electrical & Computer Engineering and Computer Science",
-     period: "Spring 2025"
-   },
-   {
      name: "August Hao",
      year: "Class of 2027",
      major: "Electrical & Computer Engineering and Computer Science",
@@ -32,6 +26,12 @@ const About = () => {
      year: "Class of 2027",
      major: "Computer Science and Statistics",
      period: "Spring 2025 - Present"
+   },
+    {
+     name: "Jason Fitzpatrick",
+     year: "Class of 2025",
+     major: "Electrical & Computer Engineering and Computer Science",
+     period: "Spring 2025"
    }
  ];
 
