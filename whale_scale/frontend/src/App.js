@@ -282,6 +282,7 @@ export default function App() {
         formDataUpload.append("image", file)
         
         formDataUpload.append("original_filename", file.name)
+        formDataUpload.append("filename", file.name)
 
         const response = await fetch("/api/collatrix/extract_metadata/", {
           method: "POST",
@@ -300,7 +301,7 @@ export default function App() {
             imageHeight: backendMetadata.image_height || "",
             fov: backendMetadata.field_of_view_deg || "",
             sensorWidth: backendMetadata.sensor_width || "",
-            // Store filename in metadata for easy access
+            // store filename information
             originalFilename: file.name,
             uploadedFilename: backendMetadata.filename || file.name
           }
@@ -309,7 +310,6 @@ export default function App() {
           setBackendMessage(`📷 New image loaded: ${file.name}. Processing whale assignment...`);
         } 
       } catch (error) {
-        console.error("Upload error:", error);
         setBackendMessage(`❌ Error uploading ${file.name}`);
       } finally {
         setIsExtractingMetadata(false)
@@ -1053,6 +1053,7 @@ const handleVolumeCalculation = async () => {
                 currentWhaleId={currentWhaleId}
                 formData={formData}
                 currentImageId={imageId} 
+                imageFile={imageFile}
                 key={`${currentWhaleId}-${formData.whaleName}-${imageId}`}
               />
             </div>

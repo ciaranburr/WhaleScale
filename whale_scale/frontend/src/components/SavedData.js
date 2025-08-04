@@ -5,7 +5,7 @@
 import React, { useState, useEffect } from "react";
 import "./SavedData.css";
 
-export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhaleId, formData, currentImageId}) {
+export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhaleId, formData, currentImageId, imageFile}) {
   const [savedImages, setSavedImages] = useState([]);
   const [selectedImageId, setSelectedImageId] = useState(null);
   const [imageMeasurements, setImageMeasurements] = useState([]);
@@ -189,6 +189,10 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     // 2. filename from image  
     // 3. filename from measurement metadata
     // 4. fallback to image ID
+    const isCurrentSession = currentImageId && (image.id === currentImageId);
+    if (isCurrentSession && imageFile?.name) {
+      return imageFile.name;
+    }
     
     if (image.original_filename) {
       return image.original_filename;
