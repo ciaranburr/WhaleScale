@@ -55,7 +55,7 @@ services:
       dockerfile: Dockerfile.prod
       args:
         - NODE_ENV=production
-        - REACT_APP_API_URL=https://whale-scale.colab.duke.edu
+        - REACT_APP_API_URL=http://vcm-47955.vm.duke.edu
     volumes:
       - frontend_build:/app/build
     depends_on:
