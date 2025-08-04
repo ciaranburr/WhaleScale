@@ -161,7 +161,7 @@ if ENV == 'prod':
         "http://vcm-47955.vm.duke.edu",
     ]
     CSRF_TRUSTED_ORIGINS = [
-        "http://vcm-47955.vm.duke.edu"
+        "http://vcm-47955.vm.duke.edu",
     ]
 else:
     CORS_ALLOWED_ORIGINS = [
