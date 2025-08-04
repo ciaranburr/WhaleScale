@@ -1,6 +1,6 @@
 // File: SavedData.js
+// Author: Ciaran Burr
 // Purpose: Component to display and manage saved measurements and images
-// FIXED: Proper whale name persistence and display with correct current session handling
 
 import React, { useState, useEffect } from "react";
 import "./SavedData.css";
@@ -19,10 +19,9 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     fetchSavedImages();
   }, []);
 
-  // Group images by whale name when data changes 
+  // group images by whale name when data changes 
   useEffect(() => {
     if (savedImages.length > 0) {
-      console.log('Grouping images with currentImageId:', currentImageId, 'currentWhaleId:', currentWhaleId);
       groupImagesByWhale();
     }
   }, [savedImages, currentWhaleId, formData, currentImageId]);
@@ -38,7 +37,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       if (response.ok) {
         const data = await response.json();
         
-        // Fetch measurements for each image to get whale metadata
+        // fetch measurements for each image to get whale metadata
         const imagesWithMetadata = await Promise.all(
           data.images.map(async (image) => {
             try {
@@ -51,7 +50,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                 const measurementData = await measurementResponse.json();
                 const measurements = measurementData.measurements || [];
                 
-                // Extract whale metadata from the first measurement that has it 
+                // extract whale metadata from the first measurement that has it 
                 let whaleMetadata = null;
                 for (const measurement of measurements) {
                   let metadata = measurement.metadata || measurement.measurement_metadata || {};
@@ -76,7 +75,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                 };
               }
             } catch (error) {
-              console.error(`Error fetching measurements for image ${image.id}:`, error);
+              // handle error silently
             }
             
             return image;
@@ -88,14 +87,13 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         setError("Failed to fetch saved images");
       }
     } catch (error) {
-      console.error("Error fetching saved images:", error);
       setError("Error connecting to server");
     } finally {
       setLoading(false);
     }
   };
 
-  // Delete image function
+  // delete image function
   const deleteImage = async (imageId) => {
     try {
       const response = await fetch(`/api/collatrix/delete_image/?image_id=${imageId}`, {
@@ -105,33 +103,29 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       
       if (response.ok) {
         const result = await response.json();
-        console.log("Image deleted:", result.message);
         
-        // Remove from local state
+        // remove from local state
         setSavedImages(prev => prev.filter(img => img.id !== imageId));
         
-        // Clear selected image if it was deleted
+        // clear selected image if it was deleted
         if (selectedImageId === imageId) {
           setSelectedImageId(null);
           setImageMeasurements([]);
         }
         
-        // Show success message
         setError(null);
-        
         return { success: true, message: result.message };
       } else {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to delete image');
       }
     } catch (error) {
-      console.error("Error deleting image:", error);
       setError(`Failed to delete image: ${error.message}`);
       return { success: false, error: error.message };
     }
   };
 
-  // Delete measurement function
+  // delete measurement function
   const deleteMeasurement = async (measurementId) => {
     try {
       const response = await fetch(`/api/collatrix/delete_measurement/?measurement_id=${measurementId}`, {
@@ -141,12 +135,11 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       
       if (response.ok) {
         const result = await response.json();
-        console.log("Measurement deleted:", result.message);
         
-        // Remove from local state
+        // remove from local state
         setImageMeasurements(prev => prev.filter(m => m.id !== measurementId));
         
-        // Update image measurement count
+        // update image measurement count
         setSavedImages(prev => prev.map(img => {
           if (img.id === selectedImageId) {
             return { ...img, measurement_count: img.measurement_count - 1 };
@@ -161,13 +154,12 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         throw new Error(errorData.error || 'Failed to delete measurement');
       }
     } catch (error) {
-      console.error("Error deleting measurement:", error);
       setError(`Failed to delete measurement: ${error.message}`);
       return { success: false, error: error.message };
     }
   };
 
-  // Handle delete confirmation
+  // handle delete confirmation
   const handleDeleteConfirm = async () => {
     if (!deleteConfirm) return;
     
@@ -184,26 +176,21 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     setDeleteConfirm(null);
     
     if (result.success) {
-      // Show success message temporarily
       const successMessage = result.message;
       setError(`✅ ${successMessage}`);
       setTimeout(() => setError(null), 3000);
     }
   };
 
-  // Enhanced whale info extraction with proper precedence and current session handling
+  // enhanced whale info extraction with proper precedence and current session handling
   const extractWhaleInfo = (image) => {
-    console.log('Extracting whale info for image:', image.id, image.filename);
-    
-    // Check if this is THE EXACT current session image with proper ID matching
+    // check if this is the exact current session image with proper ID matching
     const isExactCurrentSessionImage = currentImageId && (image.id === currentImageId);
-    console.log('Is exact current session image?', isExactCurrentSessionImage);
 
     if (isExactCurrentSessionImage && currentWhaleId && formData?.whaleName) {
-      // Use current session data ONLY for the exact current image - extract number properly
       const baseWhaleName = formData.whaleName.trim();
       
-      // Extract number from currentWhaleId properly (e.g., "Moby2" -> "2")
+      // extract number from currentWhaleId properly
       let whaleNumber = "1";
       if (currentWhaleId) {
         const match = currentWhaleId.match(new RegExp(`^${baseWhaleName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`));
@@ -211,8 +198,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
           whaleNumber = match[1];
         }
       }
-      
-      console.log('Using current session data:', { baseWhaleName, whaleNumber, currentWhaleId });
       
       return {
         whaleName: baseWhaleName,
@@ -222,13 +207,10 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       };
     }
 
-    // PRIORITY 1: Check database whale fields FIRST (most authoritative for saved data)
+    // check database whale fields first
     if (image.whale_name && image.whale_name.trim() !== "") {
-      console.log('Using database whale_name:', image.whale_name, 'whale_id:', image.whale_id);
-      
       let whaleNumber = "1";
       if (image.whale_id) {
-        // Extract number from whale_id (e.g., "Moby1" -> "1", "Moby2" -> "2")
         const match = image.whale_id.match(new RegExp(`^${image.whale_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`));
         if (match && match[1]) {
           whaleNumber = match[1];
@@ -244,8 +226,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     }
 
     if (image.whale_id && image.whale_id.trim() !== "") {
-      console.log('Using database whale_id only:', image.whale_id);
-      // Try to extract name and number from whale_id
       const match = image.whale_id.match(/^([A-Za-z_]+)(\d+)$/);
       if (match) {
         return {
@@ -264,15 +244,13 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       };
     }
 
-    // PRIORITY 2: Check metadata from measurements (only if database fields are empty)
+    // check metadata from measurements
     if (image.whaleMetadata) {
-      console.log('Using measurement metadata:', image.whaleMetadata);
       const metadata = image.whaleMetadata;
       
       if (metadata.whale_name && metadata.whale_name.trim() !== "") {
         let whaleNumber = "1";
         if (metadata.whale_id) {
-          // Extract number from whale_id
           const match = metadata.whale_id.match(new RegExp(`^${metadata.whale_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`));
           if (match && match[1]) {
             whaleNumber = match[1];
@@ -288,7 +266,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       }
       
       if (metadata.whale_id && metadata.whale_id.trim() !== "") {
-        // Try to extract name and number from whale_id
         const match = metadata.whale_id.match(/^([A-Za-z_]+)(\d+)$/);
         if (match) {
           return {
@@ -308,20 +285,17 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       }
     }
     
-    // FALLBACK: Extract from filename
+    // fallback: extract from filename
     const filename = image.filename || image.original_filename;
-    console.log('Using filename fallback:', filename);
     if (!filename) {
       return { whaleName: "Unknown", whaleNumber: "1", source: 'fallback', isCurrent: false };
     }
 
-    // Remove file extension
     const nameWithoutExt = filename.replace(/\.[^/.]+$/, "");
     
-    // Try to match whale name and number patterns
     const patterns = [
-      /^([A-Za-z_]+)(\d+)$/, // Simple pattern: letters + number
-      /^([A-Za-z_\s]+?)[\s_-]*(\d+)$/, // Letters with separators + number
+      /^([A-Za-z_]+)(\d+)$/,
+      /^([A-Za-z_\s]+?)[\s_-]*(\d+)$/,
     ];
 
     for (const pattern of patterns) {
@@ -336,7 +310,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       }
     }
 
-    // Fallback: treat entire name as whale name
     return {
       whaleName: nameWithoutExt,
       whaleNumber: "1",
@@ -345,15 +318,13 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     };
   };
 
-  // Group images using enhanced whale extraction with proper session awareness
+  // group images using enhanced whale extraction with proper session awareness
   const groupImagesByWhale = () => {
     const groups = {};
     
     savedImages.forEach(image => {
       const whaleInfo = extractWhaleInfo(image);
       const whaleName = whaleInfo.whaleName;
-      
-      console.log('Grouping image', image.id, 'under whale name:', whaleName, 'info:', whaleInfo);
       
       if (!groups[whaleName]) {
         groups[whaleName] = [];
@@ -365,22 +336,20 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
       });
     });
     
-    // Sort images within each group by whale number, then by upload date
+    // sort images within each group by whale number, then by upload date
     Object.keys(groups).forEach(whaleName => {
       groups[whaleName].sort((a, b) => {
         const numA = parseInt(a.whaleInfo.whaleNumber) || 1;
         const numB = parseInt(b.whaleInfo.whaleNumber) || 1;
         
         if (numA !== numB) {
-          return numA - numB; // Sort by whale number ascending
+          return numA - numB;
         }
         
-        // If same number, sort by upload date (newest first)
         return new Date(b.upload_date) - new Date(a.upload_date);
       });
     });
     
-    console.log('Final whale groups:', groups);
     setWhaleGroups(groups);
   };
 
@@ -400,7 +369,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         setError("Failed to fetch measurements");
       }
     } catch (error) {
-      console.error("Error fetching measurements:", error);
       setError("Error connecting to server");
     } finally {
       setLoading(false);
@@ -417,18 +385,15 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     return new Date(dateString).toLocaleDateString() + " " + new Date(dateString).toLocaleTimeString();
   };
 
-  // Function to get measurement type icon and label
+  // function to get measurement type icon and label
   const getMeasurementTypeDisplay = (measurement) => {
-    // Helper function to safely get metadata
     const getMetadata = (measurement) => {
       let metadata = measurement.metadata || measurement.measurement_metadata || {};
       
-      // If metadata is a string, try to parse it
       if (typeof metadata === 'string') {
         try {
           metadata = JSON.parse(metadata);
         } catch (e) {
-          console.warn("Failed to parse metadata JSON:", metadata);
           metadata = {};
         }
       }
@@ -465,18 +430,15 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     }
   };
 
-  // Function to render ruler measurement details
+  // function to render ruler measurement details
   const renderRulerDetails = (measurement) => {
-    // Helper function to safely get metadata
     const getMetadata = (measurement) => {
       let metadata = measurement.metadata || measurement.measurement_metadata || {};
       
-      // If metadata is a string, try to parse it
       if (typeof metadata === 'string') {
         try {
           metadata = JSON.parse(metadata);
         } catch (e) {
-          console.warn("Failed to parse metadata JSON:", metadata);
           metadata = {};
         }
       }
@@ -515,7 +477,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     );
   };
 
-  // Render whale-grouped view with proper database precedence and current session display
+  // render whale-grouped view with proper database precedence and current session display
   const renderWhaleGroupedView = () => {
     const whaleNames = Object.keys(whaleGroups).sort();
     
@@ -533,12 +495,10 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
             <div className="whale-images-grid">
               {whaleGroups[whaleName].map((image) => {
                 const whaleInfo = image.whaleInfo;
-                // Proper display name construction
                 const displayName = `${whaleInfo.whaleName}${whaleInfo.whaleNumber}`;
                 
-                // Enhanced source indicator with current session highlight
-                const sourceIndicator = whaleInfo.source === 'current_session' ? '🔴' : // Red for current session
-                                      whaleInfo.source === 'database' ? '💾' : // Database gets priority
+                const sourceIndicator = whaleInfo.source === 'current_session' ? '🔴' :
+                                      whaleInfo.source === 'database' ? '💾' :
                                       whaleInfo.source === 'metadata' ? '✅' : 
                                       whaleInfo.source === 'filename' ? '📄' : '❓';
                 
@@ -552,7 +512,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                       position: 'relative'
                     }}
                   >
-                    {/* Delete button */}
                     <button
                       className="delete-image-btn"
                       onClick={(e) => {
@@ -612,7 +571,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     );
   };
 
-  // Render standard list view with current session awareness and delete buttons
+  // render standard list view with current session awareness and delete buttons
   const renderStandardView = () => {
     if (savedImages.length === 0) {
       return <p>No saved images found. Upload and analyze some images to see them here!</p>;
@@ -638,7 +597,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                 position: 'relative'
               }}
             >
-              {/* Delete button */}
               <button
                 className="delete-image-btn"
                 onClick={(e) => {
@@ -707,7 +665,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     <div className="saved-data-container">
       <h2>Saved Images & Measurements</h2>
       
-      {/* Enhanced legend for source indicators */}
+      {/* enhanced legend for source indicators */}
       <div className="source-legend" style={{ 
         fontSize: '12px', 
         color: '#666', 
@@ -724,7 +682,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         <span style={{ marginLeft: '10px' }}>❓ Unknown</span>
       </div>
       
-      {/* Toggle for grouping view */}
+      {/* toggle for grouping view */}
       <div className="view-controls">
         <button 
           className={`view-toggle ${groupByWhale ? 'active' : ''}`}
@@ -749,7 +707,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         <div className="measurements-list">
           <h3>Measurements for Selected Image</h3>
           {(() => {
-            // FILTER OUT individual width segments and legacy TL_w measurements
+            // filter out individual width segments and legacy TL_w measurements
             const filteredMeasurements = imageMeasurements.filter(measurement => {
               return measurement.measurement_type !== 'width_segment' && 
                      !measurement.measurement_type.startsWith('TL_w');
@@ -767,7 +725,6 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                   
                   return (
                     <div key={measurement.id} className={`measurement-card ${isRulerComplete ? 'ruler-complete' : ''}`} style={{ position: 'relative' }}>
-                      {/* Delete measurement button */}
                       <button
                         className="delete-measurement-btn"
                         onClick={() => {
@@ -814,7 +771,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                           <p><strong>Name:</strong> {measurement.measurement_name}</p>
                         )}
                         
-                        {/* Render ruler details specially  */}
+                        {/* render ruler details specially  */}
                         {isRulerComplete ? (
                           renderRulerDetails(measurement)
                         ) : (
@@ -824,7 +781,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
                           </>
                         )}
                         
-                        {/* Show whale information if available */}
+                        {/* show whale information if available */}
                         {measurement.metadata && (
                           (() => {
                             const metadata = typeof measurement.metadata === 'string' 
@@ -859,7 +816,7 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* delete confirmation modal */}
       {deleteConfirm && (
         <div style={{
           position: 'fixed',
