@@ -7,6 +7,22 @@
 import React, { useState, useEffect, useRef } from "react"
 import "./ImageViewer.css"
 
+// get csrf from cookie
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
 export default function ImageViewer({
   image,
   widthSegments,
@@ -434,7 +450,11 @@ export default function ImageViewer({
 
         const curveRes = await fetch("/api/morphometrix/calculate_curve/", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
+          },
+          credentials: 'include',
           body: JSON.stringify(payload)
         })
 
@@ -541,8 +561,10 @@ export default function ImageViewer({
       const response = await fetch("/api/morphometrix/calculate_curve/", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
         },
+        credentials: 'include',
         body: JSON.stringify(payload)
       });
 
@@ -616,7 +638,11 @@ export default function ImageViewer({
 
       const response = await fetch("/api/morphometrix/calculate_area/", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
+        },
+        credentials: 'include',
         body: JSON.stringify(payload)
       })
 
@@ -714,7 +740,11 @@ export default function ImageViewer({
 
       const response = await fetch("/api/morphometrix/calculate_angle/", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
+        },
+        credentials: 'include',
         body: JSON.stringify(payload)
       })
 

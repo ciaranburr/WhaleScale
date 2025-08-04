@@ -2,8 +2,25 @@
 // Author: Ciaran Burr
 // Purpose: Component to display and manage saved measurements and images
 
-import React, { useState, useEffect } from "react";
-import "./SavedData.css";
+"use client"
+import React, { useState, useEffect } from "react"
+import "./SavedData.css"
+
+// get csrf from cookie
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
 
 export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhaleId, formData, currentImageId, imageFile}) {
   const [savedImages, setSavedImages] = useState([]);
@@ -98,6 +115,9 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     try {
       const response = await fetch(`/api/collatrix/delete_image/?image_id=${imageId}`, {
         method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
+        },
         credentials: 'include',
       });
       
@@ -130,6 +150,9 @@ export default function SavedData({ onLoadMeasurement, onLoadImage, currentWhale
     try {
       const response = await fetch(`/api/collatrix/delete_measurement/?measurement_id=${measurementId}`, {
         method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie('dev_csrftoken') || getCookie('prod_csrftoken') || getCookie('csrftoken'),
+        },
         credentials: 'include',
       });
       
