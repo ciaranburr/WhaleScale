@@ -53,7 +53,7 @@ INSTALLED_APPS = [
     "main",
     "accounts",  # Add this for authentication
     "corsheaders",  # Add this if you want to use CORS
-    "django_ratelimit",  # Rate limiting for security
+    # REMOVED: "django_ratelimit",  # Causing cache backend issues
 ]
 
 MIDDLEWARE = [
@@ -65,7 +65,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "django_ratelimit.middleware.RatelimitMiddleware",  # Rate limiting middleware
+    # REMOVED: "django_ratelimit.middleware.RatelimitMiddleware",  # Causing issues
 ]
 
 ROOT_URLCONF = "whale_scale.urls"
@@ -172,7 +172,7 @@ else:
     CSRF_TRUSTED_ORIGINS = [
         'http://localhost:8080',
         'http://127.0.0.1:8080',
-        "https://dev-whale-scale.colab.duke.edu",
+        "https://dev-whale-scale.colab.duke.1.0.edu",
     ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -223,16 +223,6 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # File upload security
 FILE_UPLOAD_PERMISSIONS = 0o644
 FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
-
-# Rate limiting settings - FIXED: Disable rate limiting to avoid cache issues
-RATELIMIT_ENABLE = False
-
-# Cache configuration - FIXED: Use dummy cache to avoid shared cache requirement
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.dummy.DummyCache',
-    }
-}
 
 # Logging configuration
 LOGGING = {
