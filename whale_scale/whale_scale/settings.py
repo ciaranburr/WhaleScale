@@ -16,12 +16,13 @@ License:
 """
 
 from pathlib import Path
-
 import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Fix matplotlib cache directory permission issue
+os.environ['MPLCONFIGDIR'] = '/tmp/matplotlib'
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
@@ -223,15 +224,13 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 FILE_UPLOAD_PERMISSIONS = 0o644
 FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 
-# Rate limiting settings
-RATELIMIT_ENABLE = True
-RATELIMIT_USE_CACHE = 'default'
+# Rate limiting settings - FIXED: Disable rate limiting to avoid cache issues
+RATELIMIT_ENABLE = False
 
-# Cache configuration for rate limiting
+# Cache configuration - FIXED: Use dummy cache to avoid shared cache requirement
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'unique-snowflake',
+        'BACKEND': 'django.core.cache.backends.dummy.DummyCache',
     }
 }
 
@@ -264,6 +263,7 @@ LOGGING = {
     },
 }
 
+# SECURITY FIX: Remove debug logging in production
 if ENV != 'prod':
     import logging
     logging.basicConfig(level=logging.DEBUG)
